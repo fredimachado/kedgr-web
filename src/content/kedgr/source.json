@@ -1,7 +1,7 @@
 {
-  "repo": "fredimachado/berthy",
+  "repo": "fredimachado/kedgr",
   "branch": "main",
-  "sha": "112e39297cbb4d514b9635fff972321217233fd4",
+  "sha": "ae8084c1a165280bffd44813616b63fcae51ad96",
   "files": [
     "docs/user-guide.md",
     "docs/spec-v1.md"
