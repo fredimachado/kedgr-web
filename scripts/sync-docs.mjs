@@ -1,18 +1,18 @@
-// Downloads Berthy's docs from the berthy repository into src/content/berthy/ (a snapshot that is
+// Downloads Kedgr's docs from the kedgr repository into src/content/kedgr/ (a snapshot that is
 // committed) and records the commit it came from. Local sync can fall back to the existing snapshot.
 // The Site workflow uses --strict to require a fresh sync.
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile, access } from 'node:fs/promises';
 import { promisify } from 'node:util';
 
-const REPO = 'fredimachado/berthy';
+const REPO = 'fredimachado/kedgr';
 const FILES = ['user-guide.md', 'spec-v1.md'];
-const OUT = new URL('../src/content/berthy/', import.meta.url);
+const OUT = new URL('../src/content/kedgr/', import.meta.url);
 const execFileAsync = promisify(execFile);
 
 async function get(url) {
   const res = await fetch(url, {
-    headers: { 'user-agent': 'berthy-web-sync-docs' },
+    headers: { 'user-agent': 'kedgr-web-sync-docs' },
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
@@ -36,7 +36,7 @@ try {
     { timeout: 20_000 },
   );
   const [sha] = stdout.split(/\s+/);
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Git returned no commit SHA for Berthy main');
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Git returned no commit SHA for Kedgr main');
   const bodies = await Promise.all(
     FILES.map(async (f) => [
       f,
@@ -55,7 +55,7 @@ try {
   console.warn(`sync-docs: WARNING ${error.message}`);
   console.warn(
     have
-      ? 'sync-docs: keeping the existing snapshot in src/content/berthy/'
+      ? 'sync-docs: keeping the existing snapshot in src/content/kedgr/'
       : 'sync-docs: no snapshot present, the build will fail',
   );
   process.exitCode = have ? 0 : 1;

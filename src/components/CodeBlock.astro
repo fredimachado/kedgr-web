@@ -1,6 +1,6 @@
 ---
 import { Code } from 'astro:components';
-import { berthyThemes } from '../lib/berthy-themes';
+import { kedgrThemes } from '../lib/kedgr-themes';
 import { shikiFrame } from '../lib/shiki-frame';
 
 interface Props {
@@ -22,7 +22,7 @@ const meta = [title && `title="${title}"`, highlight && `{${highlight}}`].filter
   code={code.replace(/\n$/, '')}
   lang={lang as never}
   meta={meta || undefined}
-  themes={berthyThemes}
+  themes={kedgrThemes}
   defaultColor={false}
   transformers={[shikiFrame()]}
 />

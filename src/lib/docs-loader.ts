@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import type { Loader } from 'astro/loaders';
 import { loadDocs, sourceDir } from './docs-source.ts';
 
-export function berthyDocsLoader(): Loader {
+export function kedgrDocsLoader(): Loader {
   return {
-    name: 'berthy-docs',
+    name: 'kedgr-docs',
     load: async ({ store, parseData, renderMarkdown, generateDigest, watcher, logger }) => {
       const sync = async () => {
         const { pages, source } = await loadDocs();
@@ -21,7 +21,7 @@ export function berthyDocsLoader(): Loader {
             rendered: await renderMarkdown(body),
           });
         }
-        logger.info(`${pages.length} pages from berthy@${source.sha.slice(0, 7)}`);
+        logger.info(`${pages.length} pages from kedgr@${source.sha.slice(0, 7)}`);
       };
       await sync();
 
@@ -29,7 +29,7 @@ export function berthyDocsLoader(): Loader {
         const dir = fileURLToPath(sourceDir);
         watcher.add(dir);
         watcher.on('change', (file) => {
-          if (file.split('\\').join('/').includes('/content/berthy/')) {
+          if (file.split('\\').join('/').includes('/content/kedgr/')) {
             void sync().catch((e) => logger.error(String(e)));
           }
         });
@@ -39,9 +39,9 @@ export function berthyDocsLoader(): Loader {
 }
 
 // The guide's introduction, rendered once, for the docs landing page.
-export function berthyIntroLoader(): Loader {
+export function kedgrIntroLoader(): Loader {
   return {
-    name: 'berthy-docs-intro',
+    name: 'kedgr-docs-intro',
     load: async ({ store, parseData, renderMarkdown, generateDigest }) => {
       const { intro } = await loadDocs();
       store.clear();

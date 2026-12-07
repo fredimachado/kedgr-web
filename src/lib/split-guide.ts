@@ -1,4 +1,4 @@
-// Splits Berthy's two Markdown documents (the user guide and the v1 spec) into documentation pages.
+// Splits Kedgr's two Markdown documents (the user guide and the v1 spec) into documentation pages.
 // This file is the one place that decides what a page is, what it is called, where it lives and how
 // a link in the original text is rewritten. It is pure (no I/O) and runs under Node's test runner.
 //
@@ -14,7 +14,7 @@ import GithubSlugger from 'github-slugger';
 
 export type GroupId = 'getting-started' | 'step-by-step' | 'reference' | 'specification';
 
-export const REPO = 'fredimachado/berthy';
+export const REPO = 'fredimachado/kedgr';
 export const REPO_URL = `https://github.com/${REPO}`;
 export const GUIDE_FILE = 'docs/user-guide.md';
 export const SPEC_FILE = 'docs/spec-v1.md';
@@ -54,7 +54,7 @@ export type DocPage = {
   group: GroupId;
   /** Position in the whole reading order (Prev/Next). */
   order: number;
-  /** The file in the berthy repository this page comes from. */
+  /** The file in the kedgr repository this page comes from. */
   source: string;
   /** Markdown: headings moved up, links rewritten, no leading heading. */
   body: string;
@@ -75,7 +75,7 @@ export class BrokenLinksError extends Error {
   broken: BrokenLink[];
   constructor(broken: BrokenLink[]) {
     super(
-      `${broken.length} link(s) in the Berthy docs resolve nowhere:\n` +
+      `${broken.length} link(s) in the Kedgr docs resolve nowhere:\n` +
         broken.map((b) => `  ${b.file} (page "${b.page}"): ](${b.link}) ${b.reason}`).join('\n'),
     );
     this.name = 'BrokenLinksError';

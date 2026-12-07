@@ -1,7 +1,7 @@
 name: Site
 
 # Builds the site on every push and pull request, and deploys it to Cloudflare Pages from main.
-# It also runs every day: the docs are synced from the berthy repository at build time, so the
+# It also runs every day: the docs are synced from the kedgr repository at build time, so the
 # schedule picks up documentation changes made there.
 on:
   push:
@@ -101,4 +101,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=berthy --branch=main
+          command: pages deploy dist --project-name=kedgr --branch=main
