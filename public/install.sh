@@ -1,22 +1,24 @@
 #!/bin/sh
-# Installs the Berthy CLI on Linux and macOS. It downloads the release binary for this machine,
-# checks it against the release's checksums.txt and puts it on your PATH as `berthy`.
+# Installs the Kedgr CLI on Linux and macOS. It downloads the release binary for this machine,
+# checks it against the release's checksums.txt and puts it on your PATH as `kedgr`.
 #
-#   curl -fsSL https://berthy.pages.dev/install.sh | sh
+#   curl -fsSL https://kedgr.pages.dev/install.sh | sh
+#
+# Kedgr was called Berthy up to v1.0.1. This script installs kedgr and leaves an installed berthy alone.
 #
 # Settings are environment variables. Put them on the `sh` side of the pipe:
 #
-#   curl -fsSL https://berthy.pages.dev/install.sh | BERTHY_VERSION=v1.0.0 sh
+#   curl -fsSL https://kedgr.pages.dev/install.sh | KEDGR_VERSION=v2.0.0 sh
 #
-#   BERTHY_VERSION      A release tag, for example v1.0.0. Default: the latest release.
-#   BERTHY_INSTALL_DIR  Where the binary goes. Default: /usr/local/bin, with sudo when needed.
-#   BERTHY_RELEASE_URL  A mirror of the releases, laid out as <url>/<version>/<file>, the same
-#                       variable `berthy setup` reads. Needs BERTHY_VERSION.
+#   KEDGR_VERSION      A release tag, for example v2.0.0. Default: the latest release.
+#   KEDGR_INSTALL_DIR  Where the binary goes. Default: /usr/local/bin, with sudo when needed.
+#   KEDGR_RELEASE_URL  A mirror of the releases, laid out as <url>/<version>/<file>, the same
+#                      variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
-# On Windows, use PowerShell: irm https://berthy.pages.dev/install.ps1 | iex
+# On Windows, use PowerShell: irm https://kedgr.pages.dev/install.ps1 | iex
 set -eu
 
-RELEASES='https://github.com/fredimachado/berthy/releases'
+RELEASES='https://github.com/fredimachado/kedgr/releases'
 
 say() { printf '%s\n' "$*"; }
 fail() {
@@ -32,7 +34,7 @@ fetch() {
   elif has wget; then
     wget -q -O "$2" "$1"
   else
-    fail 'curl or wget is needed to download Berthy.'
+    fail 'curl or wget is needed to download Kedgr.'
   fi
 }
 
@@ -55,15 +57,15 @@ main() {
     Linux) os=linux ;;
     Darwin) os=darwin ;;
     MINGW* | MSYS* | CYGWIN*)
-      fail 'on Windows, run this in PowerShell: irm https://berthy.pages.dev/install.ps1 | iex'
+      fail 'on Windows, run this in PowerShell: irm https://kedgr.pages.dev/install.ps1 | iex'
       ;;
-    *) fail "there is no Berthy build for $(uname -s). Builds exist for Linux, macOS and Windows." ;;
+    *) fail "there is no Kedgr build for $(uname -s). Builds exist for Linux, macOS and Windows." ;;
   esac
 
   case "$(uname -m)" in
     x86_64 | amd64) arch=amd64 ;;
     aarch64 | arm64) arch=arm64 ;;
-    *) fail "there is no Berthy build for $(uname -m). Builds exist for amd64 and arm64." ;;
+    *) fail "there is no Kedgr build for $(uname -m). Builds exist for amd64 and arm64." ;;
   esac
   # A shell running under Rosetta reports x86_64 on Apple silicon.
   if [ "$os" = darwin ] && [ "$arch" = amd64 ] &&
@@ -71,29 +73,29 @@ main() {
     arch=arm64
   fi
 
-  version=${BERTHY_VERSION:-}
+  version=${KEDGR_VERSION:-}
   case "$version" in
     [0-9]*) version="v$version" ;;
   esac
-  if [ -n "${BERTHY_RELEASE_URL:-}" ]; then
-    [ -n "$version" ] || fail 'BERTHY_RELEASE_URL needs BERTHY_VERSION.'
-    base="${BERTHY_RELEASE_URL%/}/$version"
+  if [ -n "${KEDGR_RELEASE_URL:-}" ]; then
+    [ -n "$version" ] || fail 'KEDGR_RELEASE_URL needs KEDGR_VERSION.'
+    base="${KEDGR_RELEASE_URL%/}/$version"
   elif [ -n "$version" ]; then
     base="$RELEASES/download/$version"
   else
     base="$RELEASES/latest/download"
   fi
 
-  dir=${BERTHY_INSTALL_DIR:-/usr/local/bin}
+  dir=${KEDGR_INSTALL_DIR:-/usr/local/bin}
   sudo=
   if ! { mkdir -p "$dir" 2>/dev/null && [ -w "$dir" ]; }; then
     if [ "$(id -u)" -eq 0 ] || ! has sudo; then
-      fail "cannot write to $dir. Set BERTHY_INSTALL_DIR to a directory you own, for example \$HOME/.local/bin."
+      fail "cannot write to $dir. Set KEDGR_INSTALL_DIR to a directory you own, for example \$HOME/.local/bin."
     fi
     sudo=sudo
   fi
 
-  asset="berthy-$os-$arch"
+  asset="kedgr-$os-$arch"
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
 
@@ -115,16 +117,16 @@ main() {
     say "Writing to $dir needs sudo."
   fi
   $sudo mkdir -p "$dir"
-  $sudo install -m 0755 "$tmp/$asset" "$dir/berthy"
-  say "Installed $dir/berthy"
+  $sudo install -m 0755 "$tmp/$asset" "$dir/kedgr"
+  say "Installed $dir/kedgr"
 
-  "$dir/berthy" version || say "Note: $dir/berthy did not run on this machine."
+  "$dir/kedgr" version || say "Note: $dir/kedgr did not run on this machine."
 
   case ":$PATH:" in
     *":$dir:"*) ;;
-    *) say "Note: $dir is not on your PATH. Add it, or run $dir/berthy." ;;
+    *) say "Note: $dir is not on your PATH. Add it, or run $dir/kedgr." ;;
   esac
-  say 'Next: https://berthy.pages.dev/#quick-start'
+  say 'Next: https://kedgr.pages.dev/#quick-start'
 }
 
 main "$@"

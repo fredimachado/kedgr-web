@@ -106,7 +106,7 @@ const radii = [
 const session: TerminalLine[] = [
   {
     kind: 'cmd',
-    text: 'berthy deploy api -e prod --version sha256:9f2c… --commit "$(git rev-parse HEAD)"',
+    text: 'kedgr deploy api -e prod --version sha256:9f2c… --commit "$(git rev-parse HEAD)"',
   },
   {
     kind: 'out',
@@ -147,28 +147,28 @@ const session: TerminalLine[] = [
 ];
 
 const comparison = {
-  caption: 'Sample comparison: Berthy against a dashboard PaaS and hand-written scripts',
+  caption: 'Sample comparison: Kedgr against a dashboard PaaS and hand-written scripts',
   columns: [
-    { key: 'berthy', label: 'Berthy', highlight: true },
+    { key: 'kedgr', label: 'Kedgr', highlight: true },
     { key: 'paas', label: 'Dashboard PaaS' },
     { key: 'scripts', label: 'Compose + SSH scripts' },
   ],
   rows: [
-    { feature: 'Config lives in Git', values: { berthy: 'yes', paas: 'partial', scripts: 'yes' } },
+    { feature: 'Config lives in Git', values: { kedgr: 'yes', paas: 'partial', scripts: 'yes' } },
     {
       feature: 'Zero-downtime deploys',
       note: 'New version starts beside the old one',
-      values: { berthy: 'yes', paas: 'yes', scripts: 'no' },
+      values: { kedgr: 'yes', paas: 'yes', scripts: 'no' },
     },
-    { feature: 'Rollback by digest', values: { berthy: 'yes', paas: 'partial', scripts: 'no' } },
+    { feature: 'Rollback by digest', values: { kedgr: 'yes', paas: 'partial', scripts: 'no' } },
     {
       feature: 'Volume backups to S3',
-      values: { berthy: 'yes', paas: 'partial', scripts: 'partial' },
+      values: { kedgr: 'yes', paas: 'partial', scripts: 'partial' },
     },
-    { feature: 'MCP server for AI agents', values: { berthy: 'yes', paas: 'no', scripts: 'no' } },
+    { feature: 'MCP server for AI agents', values: { kedgr: 'yes', paas: 'no', scripts: 'no' } },
     {
       feature: 'Server footprint',
-      values: { berthy: 'One binary', paas: 'Web app + DB', scripts: 'Scripts' },
+      values: { kedgr: 'One binary', paas: 'Web app + DB', scripts: 'Scripts' },
     },
   ],
 };
@@ -192,12 +192,12 @@ const chips = [
 ];
 ---
 
-<BaseLayout title="Design system" description="Berthy design tokens and components." noindex>
+<BaseLayout title="Design system" description="Kedgr design tokens and components." noindex>
   <Container size="wide" class="pt-14 pb-6">
     <Badge tone="accent">Design review</Badge>
-    <h1 class="mt-4 text-5xl font-semibold tracking-tighter">Berthy design system</h1>
+    <h1 class="mt-4 text-5xl font-semibold tracking-tighter">Kedgr design system</h1>
     <p class="mt-4 max-w-2xl text-lg text-fg-muted text-pretty">
-      Tokens and components for the Berthy site. Switch the theme with the toggle in the header; the
+      Tokens and components for the Kedgr site. Switch the theme with the toggle in the header; the
       page is the same in both. The sample documentation page is at{' '}
       <a
         class="font-medium text-accent-text underline underline-offset-4"
@@ -225,7 +225,7 @@ const chips = [
     id="brand"
     eyebrow="Brand"
     title="Logo"
-    description="A berth is where a ship docks. The mark is a B drawn as a quay post with two berths moored to it: one stroke weight, round ends, one colour."
+    description="A kedge is a small anchor a crew uses to haul a ship into place. The mark is a K drawn as a quay post with two mooring lines made fast to it: one stroke weight, round ends, one colour."
   >
     <div class="grid gap-4 md:grid-cols-3">
       <Card class="grid place-items-center py-12">
@@ -358,7 +358,7 @@ const chips = [
                       class="inline-block rounded-md border border-line px-3 py-1 font-semibold"
                       style={`color:var(${fg});background:var(${bg})`}
                     >
-                      Aa Berthy
+                      Aa Kedgr
                     </span>
                   </td>
                   <td class="px-4 py-2.5 text-right font-mono" data-ratio>
@@ -410,7 +410,7 @@ const chips = [
         <Card>
           <p class="text-xs font-semibold tracking-wider text-fg-muted uppercase">Geist Mono</p>
           <p class="mt-3 font-mono text-sm leading-7">
-            berthy deploy api -e prod
+            kedgr deploy api -e prod
             <br />
             0O 1lI {'{ }'} =&gt; != --dry-run
           </p>
@@ -562,7 +562,7 @@ const chips = [
       </p>
       <CopyCommand
         wrap
-        command="berthy setup -e prod --host ops@10.0.0.5 --listen 10.0.0.5:7710 --dry-run"
+        command="kedgr setup -e prod --host ops@10.0.0.5 --listen 10.0.0.5:7710 --dry-run"
         class="max-w-xl"
       />
     </div>
@@ -628,7 +628,7 @@ const chips = [
             Illustrative commands. Pick a tab with the mouse or the arrow keys; the choice is
             remembered.
           </p>
-          <CopyCommand command="brew install fredimachado/tap/berthy" />
+          <CopyCommand command="brew install fredimachado/tap/kedgr" />
         </Fragment>
         <Fragment slot="linux">
           <CodeBlock
@@ -636,12 +636,12 @@ const chips = [
             title="install.sh"
             highlight="2"
             code={
-              'curl -fsSL -o berthy https://example.com/berthy-linux-amd64\nchmod +x berthy && sudo mv berthy /usr/local/bin/\nberthy version'
+              'curl -fsSL -o kedgr https://example.com/kedgr-linux-amd64\nchmod +x kedgr && sudo mv kedgr /usr/local/bin/\nkedgr version'
             }
           />
         </Fragment>
         <Fragment slot="win">
-          <CopyCommand prompt=">" command="scoop install berthy" />
+          <CopyCommand prompt=">" command="scoop install kedgr" />
         </Fragment>
       </Tabs>
 
@@ -655,14 +655,14 @@ const chips = [
     id="code"
     eyebrow="Components"
     title="Code blocks and terminals"
-    description="Shiki highlighting with two themes built from the tokens (berthy-light, berthy-dark), a frame, a copy button, line highlights."
+    description="Shiki highlighting with two themes built from the tokens (kedgr-light, kedgr-dark), a frame, a copy button, line highlights."
   >
     <div class="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
       <div>
         <h3 class="font-semibold">With a title and line highlight</h3>
         <CodeBlock
           lang="yaml"
-          title="berthy.yaml"
+          title="kedgr.yaml"
           highlight="3-4"
           code={
             'app: api\nimage: ghcr.io/acme/todo-api\nreplicas: 2\nhealth_check:\n  path: /healthz\n  start_period: 20s\ndepends_on:\n  - postgres\n  - redis'
@@ -671,7 +671,7 @@ const chips = [
         <h3 class="mt-6 font-semibold">Without a title (copy appears on hover)</h3>
         <CodeBlock
           lang="bash"
-          code={'berthy deploy api -e prod --dry-run \\\n  --version sha256:<64 hex characters>'}
+          code={'kedgr deploy api -e prod --dry-run \\\n  --version sha256:<64 hex characters>'}
         />
         <h3 class="mt-6 font-semibold">JSON and TypeScript</h3>
         <CodeBlock
@@ -689,10 +689,10 @@ const chips = [
           Terminal, typed <span class="font-normal text-fg-muted">&middot; plays on load</span>
         </h3>
         <Terminal
-          title="berthy status"
+          title="kedgr status"
           typed
           lines={[
-            { kind: 'cmd', text: 'berthy status -e prod' },
+            { kind: 'cmd', text: 'kedgr status -e prod' },
             {
               kind: 'out',
               parts: [
@@ -718,7 +718,7 @@ const chips = [
               ],
             },
             { kind: 'blank' },
-            { kind: 'cmd', text: 'berthy rollback api -e prod' },
+            { kind: 'cmd', text: 'kedgr rollback api -e prod' },
           ]}
         />
       </div>

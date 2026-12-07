@@ -1,9 +1,9 @@
 import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
-import { berthyDocsLoader, berthyIntroLoader } from './lib/docs-loader.ts';
+import { kedgrDocsLoader, kedgrIntroLoader } from './lib/docs-loader.ts';
 
 const docs = defineCollection({
-  loader: berthyDocsLoader(),
+  loader: kedgrDocsLoader(),
   schema: z.object({
     url: z.string(),
     title: z.string(),
@@ -11,13 +11,13 @@ const docs = defineCollection({
     description: z.string(),
     group: z.enum(['getting-started', 'step-by-step', 'reference', 'specification']),
     order: z.number(),
-    /** The file in the berthy repository this page comes from, e.g. "docs/user-guide.md". */
+    /** The file in the kedgr repository this page comes from, e.g. "docs/user-guide.md". */
     source: z.string(),
-    /** The berthy commit the snapshot was taken at. */
+    /** The Kedgr commit the snapshot was taken at. */
     sha: z.string(),
   }),
 });
 
-const intro = defineCollection({ loader: berthyIntroLoader(), schema: z.object({}) });
+const intro = defineCollection({ loader: kedgrIntroLoader(), schema: z.object({}) });
 
 export const collections = { docs, intro };

@@ -1,19 +1,21 @@
-# Installs the Berthy CLI on Windows. It downloads the release binary, checks it against the
-# release's checksums.txt, saves it as berthy.exe and adds its folder to your user PATH.
+# Installs the Kedgr CLI on Windows. It downloads the release binary, checks it against the
+# release's checksums.txt, saves it as kedgr.exe and adds its folder to your user PATH.
 #
-#   irm https://berthy.pages.dev/install.ps1 | iex
+#   irm https://kedgr.pages.dev/install.ps1 | iex
+#
+# Kedgr was called Berthy up to v1.0.1. This script installs kedgr and leaves an installed berthy alone.
 #
 # Settings are environment variables. Set them before the command:
 #
-#   $env:BERTHY_VERSION = 'v1.0.0'; irm https://berthy.pages.dev/install.ps1 | iex
+#   $env:KEDGR_VERSION = 'v2.0.0'; irm https://kedgr.pages.dev/install.ps1 | iex
 #
-#   BERTHY_VERSION         A release tag, for example v1.0.0. Default: the latest release.
-#   BERTHY_INSTALL_DIR     Where berthy.exe goes. Default: %LOCALAPPDATA%\Programs\berthy.
-#   BERTHY_NO_MODIFY_PATH  Set to 1 to leave your PATH alone.
-#   BERTHY_RELEASE_URL     A mirror of the releases, laid out as <url>/<version>/<file>, the same
-#                          variable `berthy setup` reads. Needs BERTHY_VERSION.
+#   KEDGR_VERSION         A release tag, for example v2.0.0. Default: the latest release.
+#   KEDGR_INSTALL_DIR     Where kedgr.exe goes. Default: %LOCALAPPDATA%\Programs\kedgr.
+#   KEDGR_NO_MODIFY_PATH  Set to 1 to leave your PATH alone.
+#   KEDGR_RELEASE_URL     A mirror of the releases, laid out as <url>/<version>/<file>, the same
+#                         variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
-# On Linux and macOS: curl -fsSL https://berthy.pages.dev/install.sh | sh
+# On Linux and macOS: curl -fsSL https://kedgr.pages.dev/install.sh | sh
 
 # Everything runs in one block, so the preferences below end with it and a download that is cut
 # short does nothing. Errors are thrown, not `exit`, which would close your terminal.
@@ -22,35 +24,35 @@
   $ProgressPreference = 'SilentlyContinue'
 
   if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
-    throw 'install.ps1 is for Windows. On Linux and macOS: curl -fsSL https://berthy.pages.dev/install.sh | sh'
+    throw 'install.ps1 is for Windows. On Linux and macOS: curl -fsSL https://kedgr.pages.dev/install.sh | sh'
   }
   if (-not [Environment]::Is64BitOperatingSystem) {
-    throw 'There is no Berthy build for 32-bit Windows.'
+    throw 'There is no Kedgr build for 32-bit Windows.'
   }
   # Windows PowerShell 5.1 can default to TLS 1.0, which GitHub refuses.
   [Net.ServicePointManager]::SecurityProtocol =
     [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $releases = 'https://github.com/fredimachado/berthy/releases'
+  $releases = 'https://github.com/fredimachado/kedgr/releases'
   # The amd64 build also runs on Windows on Arm, under emulation.
-  $asset = 'berthy-windows-amd64.exe'
+  $asset = 'kedgr-windows-amd64.exe'
 
-  $version = $env:BERTHY_VERSION
+  $version = $env:KEDGR_VERSION
   if ($version -match '^\d') { $version = "v$version" }
-  if ($env:BERTHY_RELEASE_URL) {
-    if (-not $version) { throw 'BERTHY_RELEASE_URL needs BERTHY_VERSION.' }
-    $base = $env:BERTHY_RELEASE_URL.TrimEnd('/') + "/$version"
+  if ($env:KEDGR_RELEASE_URL) {
+    if (-not $version) { throw 'KEDGR_RELEASE_URL needs KEDGR_VERSION.' }
+    $base = $env:KEDGR_RELEASE_URL.TrimEnd('/') + "/$version"
   } elseif ($version) {
     $base = "$releases/download/$version"
   } else {
     $base = "$releases/latest/download"
   }
 
-  $dir = $env:BERTHY_INSTALL_DIR
-  if (-not $dir) { $dir = Join-Path $env:LOCALAPPDATA 'Programs\berthy' }
-  $exe = Join-Path $dir 'berthy.exe'
+  $dir = $env:KEDGR_INSTALL_DIR
+  if (-not $dir) { $dir = Join-Path $env:LOCALAPPDATA 'Programs\kedgr' }
+  $exe = Join-Path $dir 'kedgr.exe'
 
-  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('berthy-install-' + [Guid]::NewGuid().ToString('N'))
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('kedgr-install-' + [Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
     $download = Join-Path $tmp $asset
@@ -90,7 +92,7 @@
 
   & $exe version
 
-  if ($env:BERTHY_NO_MODIFY_PATH -ne '1') {
+  if ($env:KEDGR_NO_MODIFY_PATH -ne '1') {
     $same = { param($entry) $entry.TrimEnd('\') -ieq $dir.TrimEnd('\') }
     # Read and write the registry value as it is stored, so entries such as %USERPROFILE%\bin
     # stay unexpanded. [Environment]::SetEnvironmentVariable would write them expanded.
@@ -103,8 +105,8 @@
         $key.SetValue('Path', (($entries + $dir) -join ';'), $kind)
         # Tell running programs the environment changed: removing a variable that does not
         # exist changes nothing and sends the Windows notification.
-        [Environment]::SetEnvironmentVariable('BERTHY_INSTALL_NOTIFY', $null, 'User')
-        Write-Host "Added $dir to your user PATH. New terminals will find berthy."
+        [Environment]::SetEnvironmentVariable('KEDGR_INSTALL_NOTIFY', $null, 'User')
+        Write-Host "Added $dir to your user PATH. New terminals will find kedgr."
       }
     } finally {
       $key.Close()
@@ -115,5 +117,5 @@
     }
   }
 
-  Write-Host 'Next: https://berthy.pages.dev/#quick-start'
+  Write-Host 'Next: https://kedgr.pages.dev/#quick-start'
 }

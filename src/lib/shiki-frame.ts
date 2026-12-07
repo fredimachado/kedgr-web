@@ -47,7 +47,7 @@ export function parseCodeMeta(raw: string | undefined): CodeMeta {
 export function shikiFrame(): ShikiTransformer {
   let meta: CodeMeta = { highlight: new Set() };
   return {
-    name: 'berthy-frame',
+    name: 'kedgr-frame',
     preprocess() {
       meta = parseCodeMeta(this.options.meta?.__raw);
     },

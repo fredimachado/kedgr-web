@@ -21,7 +21,7 @@ interface Props {
   class?: string;
 }
 
-const { lines, title = 'berthy', prompt = '$', typed = false, class: className } = Astro.props;
+const { lines, title = 'kedgr', prompt = '$', typed = false, class: className } = Astro.props;
 
 const commands = lines.flatMap((l) => (l.kind === 'cmd' ? [l.text] : []));
 

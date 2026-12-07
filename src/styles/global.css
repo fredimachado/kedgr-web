@@ -3,7 +3,7 @@
 @import '@fontsource-variable/geist-mono';
 
 /*
-  Berthy design tokens.
+  Kedgr design tokens.
   1. @theme          raw scales (the palette), type, radii, motion. Names become utilities.
   2. :root / .dark   semantic roles (bg, surface, fg, accent ...) that change with the theme.
   3. @theme inline   maps the roles to Tailwind utilities (bg-surface, text-fg-muted, ...).

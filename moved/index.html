@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Berthy is now Kedgr</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://kedgr.pages.dev/" />
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdfcff;
+        --surface: #fff;
+        --line: #e4e1f0;
+        --fg: #1a1828;
+        --muted: #5c5774;
+        --link: #5b3fd9;
+        --button: #5b3fd9;
+        --button-fg: #fff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0b0a12;
+          --surface: #16131f;
+          --line: #2a2740;
+          --fg: #e8e6f5;
+          --muted: #a9a5c0;
+          --link: #b8acff;
+          --button: #9d8cff;
+          --button-fg: #0b0a12;
+        }
+      }
+
+      body {
+        display: grid;
+        min-block-size: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          1rem / 1.625 system-ui,
+          sans-serif;
+      }
+
+      main {
+        box-sizing: border-box;
+        place-self: center;
+        inline-size: min(38rem, calc(100% - 2rem));
+        margin-block: 2rem;
+        padding: clamp(1.5rem, 6vw, 3rem);
+        border: 1px solid var(--line);
+        border-radius: 1.5rem;
+        background: var(--surface);
+      }
+
+      h1 {
+        margin-block: 1rem;
+        font-size: clamp(2rem, 7vw, 3.25rem);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+
+      p {
+        margin-block: 0 1rem;
+        color: var(--muted);
+      }
+
+      code {
+        color: var(--fg);
+        font-size: 0.95em;
+      }
+
+      a {
+        color: var(--link);
+        text-underline-offset: 0.2em;
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 4px;
+      }
+
+      .button {
+        display: inline-block;
+        margin-block: 0.5rem 1.25rem;
+        padding: 0.65rem 1rem;
+        border-radius: 0.75rem;
+        background: var(--button);
+        color: var(--button-fg);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .button:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 32 32"
+        width="48"
+        height="48"
+        aria-hidden="true"
+      >
+        <rect width="32" height="32" rx="8" fill="#5b3fd9" />
+        <path
+          d="M11.5 8v16M20.5 8l-9 9M15 13.6l6 10.4"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <h1>Berthy is now Kedgr</h1>
+      <p>
+        Berthy was renamed to Kedgr with v2.0.0. It is the same software: the command is now
+        <code>kedgr</code> and the manifest is <code>kedgr.yml</code>.
+      </p>
+      <p>This site has moved to kedgr.pages.dev.</p>
+      <a id="go" class="button" href="https://kedgr.pages.dev/">Go to kedgr.pages.dev</a>
+      <div>
+        <a href="https://github.com/fredimachado/kedgr/releases/tag/v2.0.0">
+          Upgrading from Berthy? Read the v2.0.0 release notes.
+        </a>
+      </div>
+    </main>
+    <script>
+      const go = document.getElementById('go');
+      go.href = 'https://kedgr.pages.dev' + location.pathname + location.search + location.hash;
+      if (location.pathname !== '/') {
+        go.textContent = 'Open this page on kedgr.pages.dev';
+      }
+    </script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 import type { ThemeRegistration } from 'shiki';
 
-// Two Shiki themes built from the Berthy tokens (see global.css). Every token colour keeps at
+// Two Shiki themes built from the Kedgr tokens (see global.css). Every token colour keeps at
 // least 4.5:1 against the code background of its mode (`--sunken`): checked in the README.
 type Palette = {
   fg: string;
@@ -76,8 +76,8 @@ function theme(name: string, type: 'light' | 'dark', bg: string, c: Palette): Th
   };
 }
 
-export const berthyThemes = {
-  light: theme('berthy-light', 'light', '#F3F1FA', {
+export const kedgrThemes = {
+  light: theme('kedgr-light', 'light', '#F3F1FA', {
     fg: '#1A1828',
     comment: '#5C5774',
     keyword: '#5B3FD9',
@@ -88,7 +88,7 @@ export const berthyThemes = {
     punct: '#5C5774',
     tag: '#0E6F86',
   }),
-  dark: theme('berthy-dark', 'dark', '#0F0D18', {
+  dark: theme('kedgr-dark', 'dark', '#0F0D18', {
     fg: '#E8E6F5',
     comment: '#8B87A3',
     keyword: '#B5A9FF',

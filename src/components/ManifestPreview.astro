@@ -1,5 +1,5 @@
 ---
-// The live manifest preview: pick parts of the todo app and watch its berthy.yml change. The page
+// The live manifest preview: pick parts of the todo app and watch its kedgr.yml change. The page
 // is rendered with the default parts, so it reads complete without JavaScript; the script below
 // types each change in, and src/lib/manifest-preview.ts decides what the file says.
 import Icon, { type IconName } from './Icon.astro';
@@ -51,18 +51,18 @@ const lines = manifestLines(initial);
 
   <figure class="codeblock my-0 min-w-0 shadow-md" data-copy-root>
     <figcaption class="codeblock-bar">
-      <span class="codeblock-title">berthy.yml</span>
+      <span class="codeblock-title">kedgr.yml</span>
       <span class="codeblock-lang flex items-center gap-1.5">
         <span class="mp-live" aria-hidden="true"></span>
         Live preview
       </span>
       <button type="button" class="copy-btn" data-copy-text={manifestText(initial)}>
         <span class="sr-only" data-copy-label>
-          Copy berthy.yml
+          Copy kedgr.yml
         </span>
       </button>
     </figcaption>
-    <pre class="mp-code" tabindex="0" aria-label="berthy.yml"><code data-code>{
+    <pre class="mp-code" tabindex="0" aria-label="kedgr.yml"><code data-code>{
       lines.map((l) => (
         <span class="mp-line" data-key={l.key}>
           {tokenize(l.text).map((t) => <span class={`t-${t.kind}`}>{t.text}</span>)}
@@ -320,7 +320,7 @@ const lines = manifestLines(initial);
         else selection.delete(id);
         button.setAttribute('aria-pressed', String(on));
         const label = PARTS.find((p) => p.id === id)!.label;
-        status.textContent = `${label} ${on ? 'added to' : 'removed from'} berthy.yml.`;
+        status.textContent = `${label} ${on ? 'added to' : 'removed from'} kedgr.yml.`;
         update();
       });
     });
@@ -387,7 +387,7 @@ const lines = manifestLines(initial);
     box-shadow: 0 0 0 3px var(--success-soft);
   }
 
-  /* The colours of berthy-themes.ts, so the preview matches the code blocks of the docs. */
+  /* The colours of kedgr-themes.ts, so the preview matches the code blocks of the docs. */
   .mp-code .t-plain {
     color: #1a1828;
   }

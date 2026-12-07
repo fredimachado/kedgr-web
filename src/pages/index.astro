@@ -1,5 +1,5 @@
 ---
-// The home page. Every claim here comes from the berthy README or the user guide.
+// The home page. Every claim here comes from the kedgr README or the user guide.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Container from '../components/Container.astro';
 import Section from '../components/Section.astro';
@@ -22,7 +22,7 @@ const installSh = new URL('/install.sh', Astro.site).href;
 const installPs1 = new URL('/install.ps1', Astro.site).href;
 
 const deploy: TerminalLine[] = [
-  { kind: 'cmd', text: 'berthy deploy -e prod --version sha256:<64 hex characters>' },
+  { kind: 'cmd', text: 'kedgr deploy -e prod --version sha256:<64 hex characters>' },
   { kind: 'out', parts: [{ text: '==> deploy postgres', tone: 'accent' }] },
   { kind: 'out', text: '...', tone: 'dim' },
   { kind: 'out', parts: [{ text: '==> deploy redis', tone: 'accent' }] },
@@ -44,8 +44,8 @@ const opinions = [
     'Image apps run as Docker Swarm services, even on one server, for rolling updates and rollback. Databases and caches are Compose apps, and a `stateful` one is never recreated unless a command names it.',
   ],
   [
-    'CI builds, Berthy deploys',
-    'Berthy never builds an image. It deploys images that already exist in a registry, pinned by digest.',
+    'CI builds, Kedgr deploys',
+    'Kedgr never builds an image. It deploys images that already exist in a registry, pinned by digest.',
   ],
   [
     'Protected environments pin by digest',
@@ -65,7 +65,7 @@ const opinions = [
   ],
   [
     'No bundled proxy',
-    'Public traffic enters through a Cloudflare Tunnel that Berthy can manage for you (tunnel, connector, hostnames and DNS records), or through an ingress app you run yourself.',
+    'Public traffic enters through a Cloudflare Tunnel that Kedgr can manage for you (tunnel, connector, hostnames and DNS records), or through an ingress app you run yourself.',
   ],
   [
     'AI agents are first-class users',
@@ -82,22 +82,22 @@ const features = [
   [
     'cloud',
     'Public hostnames through Cloudflare',
-    'A hostname is one line in the manifest. Berthy creates the Cloudflare Tunnel, runs its connector, and adds the route and DNS record. The connector only connects out, and publishes no port.',
+    'A hostname is one line in the manifest. Kedgr creates the Cloudflare Tunnel, runs its connector, and adds the route and DNS record. The connector only connects out, and publishes no port.',
   ],
   [
     'history',
     'Release history and rollback',
-    'Each release records the commit and the requested tag, and `berthy rollback` goes back to any recorded release.',
+    'Each release records the commit and the requested tag, and `kedgr rollback` goes back to any recorded release.',
   ],
   [
     'layers',
     'Every app, in order',
-    '`berthy deploy` with no app deploys every app of the manifest in `depends_on` order.',
+    '`kedgr deploy` with no app deploys every app of the manifest in `depends_on` order.',
   ],
   [
     'tags',
     'List tags and promote',
-    '`berthy versions` lists registry tags. `berthy promote` deploys what another environment already runs, after confirmation.',
+    '`kedgr versions` lists registry tags. `kedgr promote` deploys what another environment already runs, after confirmation.',
   ],
   [
     'workflow',
@@ -117,12 +117,12 @@ const features = [
   [
     'git-compare',
     'Drift warnings',
-    'Every five minutes Berthy compares what Docker runs with the applied release, and warns about a change made by hand. The next deploy puts it back.',
+    'Every five minutes Kedgr compares what Docker runs with the applied release, and warns about a change made by hand. The next deploy puts it back.',
   ],
   [
     'clock',
     'Scheduled and one-off commands',
-    'Commands on a schedule inside app containers. `berthy exec` runs one in a running container, and `berthy run` runs a one-off task in a new container.',
+    'Commands on a schedule inside app containers. `kedgr exec` runs one in a running container, and `kedgr run` runs a one-off task in a new container.',
   ],
   [
     'hard-drive',
@@ -132,7 +132,7 @@ const features = [
   [
     'import',
     'Adopt what already runs',
-    'Berthy can take over a Swarm service or Compose app that another tool deployed, without recreating it. A dry run shows the differences first.',
+    'Kedgr can take over a Swarm service or Compose app that another tool deployed, without recreating it. A dry run shows the differences first.',
   ],
   [
     'server',
@@ -142,12 +142,12 @@ const features = [
   [
     'terminal',
     'A terminal UI',
-    '`berthy ui` for apps, logs, server metrics and approvals, with restart, rollback and approve from the keyboard.',
+    '`kedgr ui` for apps, logs, server metrics and approvals, with restart, rollback and approve from the keyboard.',
   ],
   [
     'bot',
     'An MCP server and a skill',
-    '`berthy mcp` has the same permissions and the same holds as the CLI. `berthy skill install` gives your AI agent the Berthy workflows.',
+    '`kedgr mcp` has the same permissions and the same holds as the CLI. `kedgr skill install` gives your AI agent the Kedgr workflows.',
   ],
 ] as const;
 
@@ -164,29 +164,29 @@ const steps = [
   ],
   [
     'Set up the server',
-    'Name the server once in the manifest (servers, its SSH destination and private address), then run berthy setup -e prod from that directory — no --host or --listen. Preview with --dry-run.',
+    'Name the server once in the manifest (servers, its SSH destination and private address), then run kedgr setup -e prod from that directory — no --host or --listen. Preview with --dry-run.',
     '/docs/prepare-a-server-and-set-it-up/',
   ],
   [
     'Fill in any missing secrets',
-    'At a terminal, setup generates eligible secrets and prompts for the rest without echoing them. Run berthy secret set -e prod to resume.',
+    'At a terminal, setup generates eligible secrets and prompts for the rest without echoing them. Run kedgr secret set -e prod to resume.',
     '/docs/registry-credentials-and-secrets/',
   ],
   [
     'Deploy',
-    'In CI, give the digest the build printed. At a terminal, a human admin can give a tag on a clean checkout, review the digest and confirm. Use berthy versions to list tags, or berthy promote to ship what another environment already runs.',
+    'In CI, give the digest the build printed. At a terminal, a human admin can give a tag on a clean checkout, review the digest and confirm. Use kedgr versions to list tags, or kedgr promote to ship what another environment already runs.',
     '/docs/the-first-deploy/',
   ],
   [
     'Put it on the internet',
-    'Optional. Add hostnames to a role, store a Cloudflare API token, and run berthy ingress apply -e prod. Berthy creates the tunnel, its connector, the routes and the DNS records, and each deploy keeps them in step.',
+    'Optional. Add hostnames to a role, store a Cloudflare API token, and run kedgr ingress apply -e prod. Kedgr creates the tunnel, its connector, the routes and the DNS records, and each deploy keeps them in step.',
     '/docs/put-it-on-the-internet/',
   ],
 ] as const;
 
 // Cells are the README's, word for word. "—" means the documentation checked does not say.
 const columns: Column[] = [
-  { key: 'berthy', label: 'Berthy', highlight: true },
+  { key: 'kedgr', label: 'Kedgr', highlight: true },
   { key: 'kamal', label: 'Kamal' },
   { key: 'dokploy', label: 'Dokploy' },
   { key: 'coolify', label: 'Coolify' },
@@ -207,7 +207,7 @@ const rows: Row[] = [
     'Web UI, CLI, API',
   ]),
   row('What runs on the server', [
-    'Berthy’s own agent (systemd), plus Docker',
+    'Kedgr’s own agent (systemd), plus Docker',
     'Docker and a kamal-proxy container. Kamal itself runs on your machine and works over SSH',
     'A control plane (web app, PostgreSQL, Traefik)',
     'A Coolify instance, which reaches servers over SSH',
@@ -215,7 +215,7 @@ const rows: Row[] = [
     'CapRover, nginx and Docker Swarm',
   ]),
   row('Where images are built', [
-    'In your CI. Berthy only deploys',
+    'In your CI. Kedgr only deploys',
     'On your machine or a remote builder, pushed to a registry',
     'On the server or a build server (Nixpacks, Railpack, Dockerfile, buildpacks), or an existing image',
     'On the server or a build server (Nixpacks, Railpack, Dockerfile, Compose), or an existing image',
@@ -239,7 +239,7 @@ const rows: Row[] = [
     'Deployed as apps or one-click apps',
   ]),
   row('Multi-server', [
-    'One agent per server, any number of hosted environments. A Swarm cluster is not set up by Berthy yet',
+    'One agent per server, any number of hosted environments. A Swarm cluster is not set up by Kedgr yet',
     'Yes, a list of hosts',
     'Remote servers, or Swarm nodes',
     'Yes, standalone servers. Swarm is deprecated',
@@ -255,7 +255,7 @@ const rows: Row[] = [
     'Documented, with health checks and update settings',
   ]),
   row('Rollback', [
-    'Automatic when a rollout fails. berthy rollback to any recorded release',
+    'Automatic when a rollout fails. kedgr rollback to any recorded release',
     'kamal rollback VERSION, from old containers kept for 3 days by default',
     'Swarm rollback on failed health checks, and manual to a stored image',
     'Manual, to a retained image',
@@ -271,7 +271,7 @@ const rows: Row[] = [
     'Environment variables',
   ]),
   row('Public ingress and TLS', [
-    'No proxy. Optional Cloudflare Tunnel managed by Berthy',
+    'No proxy. Optional Cloudflare Tunnel managed by Kedgr',
     'kamal-proxy, with Let’s Encrypt on a single server',
     'Traefik. Cloudflare Tunnel by a manual guide',
     'Traefik (default), Caddy, or your own. Cloudflare Tunnel by a manual guide',
@@ -352,7 +352,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       <span class="text-accent-text">Run your servers.</span>
     </h1>
     <p class="mx-auto mt-6 max-w-2xl text-lg text-fg-muted text-pretty">
-      Berthy deploys and runs apps on your own Docker servers. One Go binary is the agent on the
+      Kedgr deploys and runs apps on your own Docker servers. One Go binary is the agent on the
       server, the CLI on your laptop and in CI, a terminal UI, and an MCP server for AI agents.
     </p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
@@ -390,7 +390,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       <p class="mt-3 text-sm text-fg-muted">
         The script downloads the latest release for your machine, checks it against{' '}
         <code class="font-mono text-fg">checksums.txt</code> and puts{' '}
-        <code class="font-mono text-fg">berthy</code> on your PATH. Read{' '}
+        <code class="font-mono text-fg">kedgr</code> on your PATH. Read{' '}
         <a class="underline underline-offset-2 hover:text-fg" href="/install.sh">
           install.sh
         </a>{' '}
@@ -413,14 +413,14 @@ const plain = (text: string) => text.replace(/`/g, '');
     size="wide"
     eyebrow="Live preview"
     title="The manifest lives in your repository"
-    description="Pick what the todo app from the user guide needs, and watch its berthy.yml change. The CLI sends this file, as committed, with every deploy."
+    description="Pick what the todo app from the user guide needs, and watch its kedgr.yml change. The CLI sends this file, as committed, with every deploy."
   >
     <ManifestPreview />
     <p class="mt-4 text-sm text-fg-muted">
-      Every combination passes <code class="font-mono text-fg">berthy config validate</code>. A real
+      Every combination passes <code class="font-mono text-fg">kedgr config validate</code>. A real
       repository keeps what changes per environment, such as{' '}
       <code class="font-mono text-fg">protected: true</code> for prod, in an overlay like{' '}
-      <code class="font-mono text-fg">berthy.prod.yml</code>.{' '}
+      <code class="font-mono text-fg">kedgr.prod.yml</code>.{' '}
       <a class="underline underline-offset-2 hover:text-fg" href="/docs/write-the-manifest/">
         Write the manifest
       </a>
@@ -433,9 +433,9 @@ const plain = (text: string) => text.replace(/`/g, '');
     <Terminal title="Scripted deploy (digest), from the user guide" lines={deploy} />
     <p class="text-sm text-fg-muted">
       The scripted path: one command prepares every app's request, then deploys Postgres, Redis, and
-      the API in <code class="font-mono text-fg">depends_on</code> order with an explicit digest. Each
-      is deployed exactly as <code class="font-mono text-fg">berthy deploy &lt;app&gt;</code> would.
-      When it runs, it stops at the first failure. At a terminal a human admin can give a tag
+      the API in <code class="font-mono text-fg">depends_on</code> order with an explicit digest.
+      Each is deployed exactly as <code class="font-mono text-fg">kedgr deploy &lt;app&gt;</code>{' '}
+      would. When it runs, it stops at the first failure. At a terminal a human admin can give a tag
       instead. CI and agent tokens still give the digest.
     </p>
   </Container>
@@ -446,7 +446,7 @@ const plain = (text: string) => text.replace(/`/g, '');
     tone="muted"
     size="wide"
     eyebrow="Opinionated"
-    title="Berthy makes choices so that you do not have to"
+    title="Kedgr makes choices so that you do not have to"
     description="If you disagree with several of these, another tool in the comparison below might suit you better."
   >
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -470,7 +470,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       ))}
     </ul>
     <p class="mt-6 text-sm text-fg-muted">
-      Berthy has no web dashboard and builds no images. It is for a small team that runs one or
+      Kedgr has no web dashboard and builds no images. It is for a small team that runs one or
       several web applications on its own servers. One agent hosts any number of (project,
       environment) pairs.
     </p>
@@ -498,7 +498,7 @@ const plain = (text: string) => text.replace(/`/g, '');
     size="wide"
     eyebrow="Terminal UI"
     title="A live view of the environment"
-    description="berthy ui shows the apps, their logs, the server's metrics and the changes AI agents asked for. It uses the same configuration and token as every other command."
+    description="kedgr ui shows the apps, their logs, the server's metrics and the changes AI agents asked for. It uses the same configuration and token as every other command."
   >
     <figure class="overflow-hidden rounded-xl border border-[#2a2740] bg-[#1e1e2e] text-left shadow-md">
       <div
@@ -510,16 +510,16 @@ const plain = (text: string) => text.replace(/`/g, '');
           <i class="size-2.5 rounded-full bg-[#3e3a5c]"></i>
           <i class="size-2.5 rounded-full bg-[#3e3a5c]"></i>
         </span>
-        <span class="font-mono text-xs text-[#8b87a3]">berthy ui -e dev</span>
+        <span class="font-mono text-xs text-[#8b87a3]">kedgr ui -e dev</span>
       </div>
       <img
-        src="/media/berthy-ui.gif"
+        src="/media/terminal-ui.gif"
         width="1400"
         height="820"
         loading="lazy"
         decoding="async"
         class="block h-auto w-full"
-        alt="A recording of berthy ui. The Apps tab lists 14 apps with their replicas and health. Opening an app shows its roles, containers and recent deploys; barista runs two replicas. The Logs tab follows barista's logs, then shows one replica's lines. The Server tab shows CPU, memory, load, disks and the containers sorted by CPU while orders come in."
+        alt="A recording of kedgr ui. The Apps tab lists 14 apps with their replicas and health. Opening an app shows its roles, containers and recent deploys; barista runs two replicas. The Logs tab follows barista's logs, then shows one replica's lines. The Server tab shows CPU, memory, load, disks and the containers sorted by CPU while orders come in."
       />
     </figure>
     <p class="mt-4 text-sm text-fg-muted">
@@ -542,7 +542,7 @@ const plain = (text: string) => text.replace(/`/g, '');
     size="wide"
     eyebrow="How it works"
     title="One agent on the server, one binary everywhere else"
-    description="CI builds the images. Berthy deploys them. The agent is only reachable from your private network."
+    description="CI builds the images. Kedgr deploys them. The agent is only reachable from your private network."
   >
     <HowItWorks />
   </Section>
@@ -580,7 +580,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       your VPN.
     </p>
     <p class="mt-2 text-sm text-fg-muted">
-      Set <code class="font-mono text-fg">BERTHY_ENV=prod</code> to use prod as the default
+      Set <code class="font-mono text-fg">KEDGR_ENV=prod</code> to use prod as the default
       environment for commands that take <code class="font-mono text-fg">-e</code>.
     </p>
   </Section>
@@ -591,11 +591,11 @@ const plain = (text: string) => text.replace(/`/g, '');
     tone="muted"
     size="wide"
     eyebrow="How it compares"
-    title="Berthy, Kamal, Dokploy, Coolify, Dokku and CapRover"
-    description="Berthy was built to replace a Dokploy setup, and its author is moving all their own projects from Dokploy to Berthy."
+    title="Kedgr, Kamal, Dokploy, Coolify, Dokku and CapRover"
+    description="Kedgr was built to replace a Dokploy setup, and its author is moving all their own projects from Dokploy to Kedgr."
   >
     <p class="mb-4 max-w-3xl text-sm text-fg-muted">
-      Berthy’s author wrote this comparison, so read it with that in mind. Every cell comes from the
+      Kedgr’s author wrote this comparison, so read it with that in mind. Every cell comes from the
       project’s own documentation or repository, checked on 2026-11-17. “—” means the documentation
       checked does not say, so treat it as unknown, not as “no”. The same rows are in{' '}
       <a class="underline underline-offset-2 hover:text-fg" href={`${readme}#how-it-compares`}>
@@ -604,23 +604,24 @@ const plain = (text: string) => text.replace(/`/g, '');
       .
     </p>
     <ComparisonTable
-      caption="Berthy compared with Kamal, Dokploy, Coolify, Dokku and CapRover"
+      caption="Kedgr compared with Kamal, Dokploy, Coolify, Dokku and CapRover"
       columns={columns}
       rows={rows}
       minWidth="70rem"
     />
     <div class="mt-6 grid gap-4 md:grid-cols-2">
       <Card>
-        <h3 class="font-semibold">Choose Berthy when</h3>
+        <h3 class="font-semibold">Choose Kedgr when</h3>
         <p class="mt-1.5 text-sm text-fg-muted">
           CI already builds your images, you run your own servers behind a VPN (one agent can host
           several projects or environments), and you want digest-pinned, health-gated deploys,
           backups, scheduled jobs and AI-agent approvals driven from a CLI and a terminal UI, in one
-          small binary. Berthy is young: this is {SITE.release}.
+          small binary. Kedgr is young: it reached v1.0.0 in December 2026, and {SITE.release} is
+          the same software under its new name.
         </p>
       </Card>
       <Card>
-        <h3 class="font-semibold">Do not choose Berthy when</h3>
+        <h3 class="font-semibold">Do not choose Kedgr when</h3>
         <p class="mt-1.5 text-sm text-fg-muted">
           You want a web dashboard, builds on the server (buildpacks, Nixpacks,{' '}
           <code class="font-mono">git push</code>), users and roles for a team beyond token scopes,
@@ -676,13 +677,13 @@ const plain = (text: string) => text.replace(/`/g, '');
       >
         {SITE.release}
       </a>
-      . Berthy’s tests run against a real Docker Swarm, a real registry and fixtures. On 2026-11-17
-      it was also run against a real Ubuntu server, real Cloudflare and GHCR. On 2026-12-04 the
-      owner ran v1.0.0-rc.1 on two Ubuntu VMs on a LAN, restored encrypted PostgreSQL backups from
-      Cloudflare R2, and rebuilt the second server from an R2 state snapshot. The rebuilt agent
-      reused the existing Cloudflare tunnel and delivered Telegram and webhook alerts. The guide
-      lists the remaining gaps. Expect to find edge cases, and try a non-production environment
-      first.
+      . Kedgr was called Berthy up to v1.0.1. Its tests run against a real Docker Swarm, a real
+      registry and fixtures. On 2026-11-17 it was also run against a real Ubuntu server, real
+      Cloudflare and GHCR. On 2026-12-04 the owner ran v1.0.0-rc.1 on two Ubuntu VMs on a LAN,
+      restored encrypted PostgreSQL backups from Cloudflare R2, and rebuilt the second server from
+      an R2 state snapshot. The rebuilt agent reused the existing Cloudflare tunnel and delivered
+      Telegram and webhook alerts. The guide lists the remaining gaps. Expect to find edge cases,
+      and try a non-production environment first.
     </p>
     <div class="mt-6 flex flex-wrap gap-3">
       <Button

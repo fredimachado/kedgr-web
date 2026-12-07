@@ -11,7 +11,7 @@ import {
 } from '../src/lib/split-guide.ts';
 
 const snapshot = (name: string) =>
-  readFileSync(new URL(`../src/content/berthy/${name}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../src/content/kedgr/${name}`, import.meta.url), 'utf8');
 const real = () => buildDocs({ guide: snapshot('user-guide.md'), spec: snapshot('spec-v1.md') });
 
 // A guide with the same shape as the real one, small enough to read.
@@ -23,7 +23,7 @@ const tiny = (extra = '', stepBody = 'Body.') =>
     '1. [One](#step-1-one)',
     '## How to read the commands',
     'Read.',
-    '## 1. What Berthy is',
+    '## 1. What Kedgr is',
     'Is.',
     '## 2. Words you will see',
     'Words.',
@@ -68,7 +68,7 @@ test('slugs are stable and unique (a change here breaks published URLs)', () => 
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(slugs.slice(0, 8), [
     'how-to-read-the-commands',
-    'what-berthy-is',
+    'what-kedgr-is',
     'words-you-will-see',
     'the-todo-app',
     'prepare-a-server-and-set-it-up',
@@ -132,15 +132,15 @@ test('a link to a repository file becomes a GitHub URL: tree for folders, blob f
   const step = r.pages.find((p) => p.slug === 'one')!;
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/berthy\/blob\/main\/docs\/implementation-plan-v1\.md\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/main\/docs\/implementation-plan-v1\.md\)/,
   );
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/berthy\/tree\/main\/examples\/todo\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/tree\/main\/examples\/todo\)/,
   );
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/berthy\/blob\/main\/deploy\/x\.yml#l3\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/main\/deploy\/x\.yml#l3\)/,
   );
   assert.match(r.intro, /tree\/main\/examples\/todo/);
 });

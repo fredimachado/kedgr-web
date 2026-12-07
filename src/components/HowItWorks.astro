@@ -1,5 +1,5 @@
 ---
-// How Berthy fits together, as three short flows. Each flow is an ordered list, so the text is the
+// How Kedgr fits together, as three short flows. Each flow is an ordered list, so the text is the
 // diagram for assistive tech; the arrows between the boxes are decoration.
 import Icon, { type IconName } from './Icon.astro';
 
@@ -19,11 +19,11 @@ const lanes: Lane[] = [
       {
         icon: 'package',
         title: 'Container registry',
-        text: 'Berthy never builds an image. It deploys the ones in the registry, pinned by digest.',
+        text: 'Kedgr never builds an image. It deploys the ones in the registry, pinned by digest.',
       },
       {
         icon: 'terminal',
-        title: 'berthy CLI',
+        title: 'kedgr CLI',
         text: 'On your laptop and in CI. Every deploy sends the manifest of its commit.',
       },
       {
@@ -46,9 +46,9 @@ const lanes: Lane[] = [
       {
         icon: 'cloud',
         title: 'Cloudflare Tunnel',
-        text: 'Managed by Berthy (tunnel, connector, hostnames, DNS), or use an ingress app you run yourself.',
+        text: 'Managed by Kedgr (tunnel, connector, hostnames, DNS), or use an ingress app you run yourself.',
       },
-      { icon: 'layers', title: 'Your apps', text: 'Berthy bundles no proxy.' },
+      { icon: 'layers', title: 'Your apps', text: 'Kedgr bundles no proxy.' },
     ],
   },
   {
@@ -58,7 +58,7 @@ const lanes: Lane[] = [
       { icon: 'bot', title: 'An AI agent', text: 'Has its own token, with its own scopes.' },
       {
         icon: 'plug',
-        title: 'berthy mcp',
+        title: 'kedgr mcp',
         text: 'The MCP server: the same permissions as the CLI.',
       },
       {

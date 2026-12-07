@@ -1,5 +1,5 @@
 // Theme toggle. The no-flash initialisation runs inline in <head> (BaseLayout); this wires the buttons.
-const KEY = 'berthy-theme';
+const KEY = 'kedgr-theme';
 const root = document.documentElement;
 const media = matchMedia('(prefers-color-scheme: dark)');
 
