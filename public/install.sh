@@ -13,7 +13,7 @@
 #   KEDGR_VERSION      A release tag, for example v2.0.0. Default: the latest release.
 #   KEDGR_INSTALL_DIR  Where the binary goes. Default: /usr/local/bin, with sudo when needed.
 #   KEDGR_RELEASE_URL  A mirror of the releases, laid out as <url>/<version>/<file>, the same
-#                       variable `kedgr setup` reads. Needs KEDGR_VERSION.
+#                      variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
 # On Windows, use PowerShell: irm https://kedgr.pages.dev/install.ps1 | iex
 set -eu

@@ -133,9 +133,9 @@
       </div>
     </main>
     <script>
+      const go = document.getElementById('go');
+      go.href = 'https://kedgr.pages.dev' + location.pathname + location.search + location.hash;
       if (location.pathname !== '/') {
-        const go = document.getElementById('go');
-        go.href = 'https://kedgr.pages.dev' + location.pathname + location.search + location.hash;
         go.textContent = 'Open this page on kedgr.pages.dev';
       }
     </script>

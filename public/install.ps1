@@ -13,7 +13,7 @@
 #   KEDGR_INSTALL_DIR     Where kedgr.exe goes. Default: %LOCALAPPDATA%\Programs\kedgr.
 #   KEDGR_NO_MODIFY_PATH  Set to 1 to leave your PATH alone.
 #   KEDGR_RELEASE_URL     A mirror of the releases, laid out as <url>/<version>/<file>, the same
-#                          variable `kedgr setup` reads. Needs KEDGR_VERSION.
+#                         variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
 # On Linux and macOS: curl -fsSL https://kedgr.pages.dev/install.sh | sh
 
