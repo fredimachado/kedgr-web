@@ -102,6 +102,10 @@ that picks up documentation changes in the kedgr repository. On main, the schedu
 also deploys `dist/` to the Cloudflare Pages project `kedgr`, when both secrets exist. Without them
 the deploy job ends with a notice.
 
+`moved/` is the static notice served at `https://berthy.pages.dev`. The workflow deploys it to the
+Pages project `berthy` after deploying the Kedgr site. Remove the moved notice deploy step before
+removing the old Pages project.
+
 The Pages project `kedgr` must exist before the first deploy from `main`. Create it as a
 "Direct Upload" project with `main` as its production branch, served at `https://kedgr.pages.dev`.
 The deploy needs two repository secrets:
