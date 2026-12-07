@@ -23,7 +23,7 @@ export const GROUPS: { id: GroupId; title: string; description: string }[] = [
   {
     id: 'getting-started',
     title: 'Getting started',
-    description: 'What Berthy is, the words it uses, and the todo app the guide builds on.',
+    description: 'What Kedgr is, the words it uses, and the todo app the guide builds on.',
   },
   {
     id: 'step-by-step',

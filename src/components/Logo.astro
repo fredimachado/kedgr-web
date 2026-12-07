@@ -1,8 +1,8 @@
 ---
-// The Berthy mark: a "B" drawn as a quay post (the stem) with two berths (the bowls) moored to it.
+// The Kedgr mark: a "K" drawn as a quay post (the stem) with two mooring lines made fast to it.
 // One stroke weight, round ends, readable at 16px, and it works in one colour.
 interface Props {
-  /** Show the word "Berthy" next to the mark. */
+  /** Show the word "Kedgr" next to the mark. */
   wordmark?: boolean;
   size?: number;
   class?: string;
@@ -21,7 +21,7 @@ const { wordmark = true, size = 28, class: className } = Astro.props;
   >
     <rect width="32" height="32" rx="8" fill="var(--accent)"></rect>
     <path
-      d="M10.5 8v16M10.5 8h6a4 4 0 0 1 0 8h-6m0 0h7a4 4 0 0 1 0 8h-7"
+      d="M11.5 8v16M20.5 8l-9 9M15 13.6l6 10.4"
       fill="none"
       stroke="var(--accent-fg)"
       stroke-width="2.6"
@@ -30,8 +30,8 @@ const { wordmark = true, size = 28, class: className } = Astro.props;
     ></path>
   </svg>
   {wordmark ? (
-    <span class="text-lg font-semibold tracking-tight text-fg">Berthy</span>
+    <span class="text-lg font-semibold tracking-tight text-fg">Kedgr</span>
   ) : (
-    <span class="sr-only">Berthy</span>
+    <span class="sr-only">Kedgr</span>
   )}
 </span>
