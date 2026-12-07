@@ -19,6 +19,7 @@ npm run build        # build from the local docs snapshot and index with Pagefin
 npm run preview      # serve dist/ (the search works here)
 npm run check        # astro check (types, templates)
 npm test             # unit tests for the docs splitter and the live preview (node --test)
+npm run og           # regenerate public/og.png
 npm run check:links  # every internal link and #fragment in dist/ resolves
 npm run check:preview  # every manifest the live preview can show passes kedgr config validate
 npm run format       # Prettier with the Astro plugin
@@ -36,6 +37,9 @@ Node 24 (`.nvmrc`).
 - `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page. They are
   linked from the footer, marked `noindex` and left out of the sitemap.
 - `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` (the 1200x630 social image).
+  `npm run og` makes the image from `scripts/og.ts` and needs Chrome, Chromium or Edge
+  (`CHROME_PATH` can name another browser executable). Run it by hand when the name, tagline,
+  headline, mark or address changes. CI does not run it.
 
 ## Where the docs come from
 
