@@ -14,7 +14,7 @@ export const OG_HEADLINE: readonly [string, string] = [
   'Run your servers.',
 ];
 
-function escapeHtml(text: string) {
+export function escapeHtml(text: string) {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -152,6 +152,18 @@ function fontUrl(file: string) {
   return `data:font/woff2;base64,${bytes.toString('base64')}`;
 }
 
+export function siteOgPage(): string {
+  return ogPage({
+    name: SITE.name,
+    tagline: SITE.tagline,
+    host: new URL(readSite()).host,
+    headline: OG_HEADLINE,
+    markSvg: readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8'),
+    sansFontUrl: fontUrl('geist/files/geist-latin-wght-normal.woff2'),
+    monoFontUrl: fontUrl('geist-mono/files/geist-mono-latin-wght-normal.woff2'),
+  });
+}
+
 function writeOgImage() {
   const chromePath = process.env.CHROME_PATH;
   const browser = (chromePath === undefined ? browserPaths() : [chromePath]).find((path) =>
@@ -167,18 +179,7 @@ function writeOgImage() {
   try {
     const html = join(dir, 'og.html');
     const screenshot = join(dir, 'og.png');
-    writeFileSync(
-      html,
-      ogPage({
-        name: SITE.name,
-        tagline: SITE.tagline,
-        host: new URL(readSite()).host,
-        headline: OG_HEADLINE,
-        markSvg: readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8'),
-        sansFontUrl: fontUrl('geist/files/geist-latin-wght-normal.woff2'),
-        monoFontUrl: fontUrl('geist-mono/files/geist-mono-latin-wght-normal.woff2'),
-      }),
-    );
+    writeFileSync(html, siteOgPage());
 
     const run = spawnSync(
       resolve(browser),
