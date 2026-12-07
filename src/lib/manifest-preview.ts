@@ -1,4 +1,4 @@
-// The live manifest preview on the home page: the `berthy.yml` of the todo app from the user guide,
+// The live manifest preview on the home page: the `kedgr.yml` of the todo app from the user guide,
 // built from the parts a visitor picks. Pure, so the page renders the first state at build time and
 // the browser script animates every change with the same code.
 //
@@ -7,8 +7,8 @@
 // both by key: no text diff, and a line whose text depends on the choice (`depends_on`) is an edit,
 // not a removal plus an addition.
 //
-// The keys and values are the ones in the berthy repository's examples/todo/. Every combination
-// passes `berthy config validate` (scripts/validate-manifest-preview.mjs).
+// The keys and values are the ones in the kedgr repository's examples/todo/. Every combination
+// passes `kedgr config validate` (scripts/validate-manifest-preview.mjs).
 
 export type PartId = 'db' | 'cache' | 'public' | 'backups' | 'job' | 'alerts';
 export type Part = { id: PartId; label: string; detail: string; icon: string };
@@ -172,7 +172,7 @@ const TEMPLATE: Entry[] = [
 
   ...block('ingress', all('public'), [
     '',
-    '# Berthy owns the Cloudflare tunnel, its routes and DNS records.',
+    '# Kedgr owns the Cloudflare tunnel, its routes and DNS records.',
     'ingress:',
     '  cloudflare:',
     '    account_id: 0123456789abcdef0123456789abcdef',
@@ -263,7 +263,7 @@ export function diffLines(before: readonly Line[], after: readonly Line[]): Op[]
 export type TokenKind = 'key' | 'str' | 'num' | 'com' | 'punct' | 'plain';
 export type Token = { kind: TokenKind; text: string };
 
-// The scalar kinds Shiki's YAML grammar gives the same values (see berthy-themes.ts): unquoted
+// The scalar kinds Shiki's YAML grammar gives the same values (see kedgr-themes.ts): unquoted
 // text is a string, `true`, `false`, `null` and numbers are constants.
 function scalar(text: string): TokenKind {
   if (/^(true|false|null|~)$/.test(text)) return 'num';

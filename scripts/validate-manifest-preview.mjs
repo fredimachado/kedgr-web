@@ -1,15 +1,15 @@
-// Checks that every manifest the home page's live preview can show passes `berthy config validate`.
-// Needs a Berthy CLI: `berthy` on PATH, or BERTHY=/path/to/berthy. CI has none, so this runs by hand
-// (npm run check:preview) after a change to src/lib/manifest-preview.ts or a new Berthy release.
+// Checks that every manifest the home page's live preview can show passes `kedgr config validate`.
+// Needs a Kedgr CLI: `kedgr` on PATH, or KEDGR=/path/to/kedgr. CI has none, so this runs by hand
+// (npm run check:preview) after a change to src/lib/manifest-preview.ts or a new Kedgr release.
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PARTS, manifestText } from '../src/lib/manifest-preview.ts';
 
-const berthy = process.env.BERTHY || 'berthy';
+const kedgr = process.env.KEDGR || 'kedgr';
 
-// Trimmed copies of examples/todo/deploy/*.yml in the berthy repository: what validation reads.
+// Trimmed copies of examples/todo/deploy/*.yml in the kedgr repository: what validation reads.
 const compose = {
   'postgres.yml': `services:
   postgres:
@@ -30,7 +30,7 @@ volumes:
 networks:
   todo:
     external: true
-    name: \${BERTHY_NETWORK}
+    name: \${KEDGR_NETWORK}
 `,
   'redis.yml': `services:
   redis:
@@ -43,18 +43,18 @@ networks:
 networks:
   todo:
     external: true
-    name: \${BERTHY_NETWORK}
+    name: \${KEDGR_NETWORK}
 `,
 };
 
-const version = spawnSync(berthy, ['version'], { encoding: 'utf8' });
+const version = spawnSync(kedgr, ['version'], { encoding: 'utf8' });
 if (version.error || version.status !== 0) {
-  console.error(`cannot run ${berthy}: ${version.error?.message ?? version.stderr}`);
+  console.error(`cannot run ${kedgr}: ${version.error?.message ?? version.stderr}`);
   process.exit(2);
 }
 console.log(`using ${version.stdout.trim()}`);
 
-const dir = mkdtempSync(join(tmpdir(), 'berthy-preview-'));
+const dir = mkdtempSync(join(tmpdir(), 'kedgr-preview-'));
 mkdirSync(join(dir, 'deploy'));
 for (const [name, text] of Object.entries(compose)) writeFileSync(join(dir, 'deploy', name), text);
 
@@ -63,8 +63,8 @@ const total = 2 ** PARTS.length;
 try {
   for (let mask = 0; mask < total; mask++) {
     const selection = new Set(PARTS.filter((_, i) => mask & (1 << i)).map((p) => p.id));
-    writeFileSync(join(dir, 'berthy.yml'), manifestText(selection));
-    const run = spawnSync(berthy, ['config', 'validate', '-e', 'prod', '--manifest-dir', dir], {
+    writeFileSync(join(dir, 'kedgr.yml'), manifestText(selection));
+    const run = spawnSync(kedgr, ['config', 'validate', '-e', 'prod', '--manifest-dir', dir], {
       encoding: 'utf8',
     });
     const out = (run.stdout + run.stderr).trim();
