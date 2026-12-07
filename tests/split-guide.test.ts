@@ -23,7 +23,7 @@ const tiny = (extra = '', stepBody = 'Body.') =>
     '1. [One](#step-1-one)',
     '## How to read the commands',
     'Read.',
-    '## 1. What Berthy is',
+    '## 1. What Kedgr is',
     'Is.',
     '## 2. Words you will see',
     'Words.',
@@ -68,7 +68,7 @@ test('slugs are stable and unique (a change here breaks published URLs)', () => 
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(slugs.slice(0, 8), [
     'how-to-read-the-commands',
-    'what-berthy-is',
+    'what-kedgr-is',
     'words-you-will-see',
     'the-todo-app',
     'prepare-a-server-and-set-it-up',
