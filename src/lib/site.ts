@@ -7,7 +7,7 @@ export const SITE = {
   examples: 'https://github.com/fredimachado/kedgr-examples',
   releases: 'https://github.com/fredimachado/kedgr/releases',
   /** The latest release, as the README names it. */
-  release: 'v2.0.0',
+  release: 'v2.2.0',
 } as const;
 
 export type NavLink = { label: string; href: string; external?: boolean };
