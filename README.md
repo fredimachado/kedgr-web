@@ -33,7 +33,7 @@ Node 24 (`.nvmrc`).
   (`src/lib/manifest-preview.ts`) builds the todo app's `kedgr.yml` from the parts a visitor picks.
   `npm run check:preview` runs `kedgr config validate` on all 64 combinations; it needs a Kedgr CLI,
   so CI does not run it.
-- `/docs/` the docs landing page, and `/docs/<slug>/` for each page (46 pages, four groups).
+- `/docs/` the docs landing page, and `/docs/<slug>/` for each page (47 pages, four groups).
 - `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page. They are
   linked from the footer, marked `noindex` and left out of the sitemap.
 - `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` (the 1200x630 social image).
@@ -53,12 +53,12 @@ then use the same docs revision.
 `src/lib/split-guide.ts` is the single place that turns the two files into pages. It is pure and
 unit-tested (`tests/split-guide.test.ts`):
 
-| Source                                                                                            | Becomes                                                                                       |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Guide: "How to read the commands", "1. What Kedgr is", "2. Words you will see", "3. The todo app" | **Getting started**, 4 pages                                                                  |
-| Guide: each "### Step N. Title" of "4. Step by step"                                              | **Step by step**, 15 pages. The page title keeps "Step N."; the sidebar label and slug do not |
-| Guide: each "###" of "5. Reference", and "6. Limits and what is not there yet"                    | **Reference**, 9 pages                                                                        |
-| Spec: each "##"                                                                                   | **Specification**, 18 pages at `/docs/spec/<slug>/`                                           |
+| Source                                                                                            | Becomes                                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Guide: "How to read the commands", "1. What Kedgr is", "2. Words you will see", "3. The todo app" | **Getting started**, 4 pages                                                                                                          |
+| Guide: each "### Step N. Title" of "4. Step by step"                                              | **Step by step**, 16 pages: the 15 steps and "Add a second server". A step's title keeps "Step N."; its sidebar label and slug do not |
+| Guide: each "###" of "5. Reference", and "6. Limits and what is not there yet"                    | **Reference**, 9 pages                                                                                                                |
+| Spec: each "##"                                                                                   | **Specification**, 18 pages at `/docs/spec/<slug>/`                                                                                   |
 
 - "## Contents" is dropped (the sidebar replaces it); the guide's introduction is the docs landing page.
 - A page's sub-headings move up one or two levels, so the page title is the only h1.
