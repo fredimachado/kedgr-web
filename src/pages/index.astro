@@ -36,8 +36,8 @@ const deploy: TerminalLine[] = [
 
 const opinions = [
   [
-    'One agent per server',
-    'That agent hosts any number of (project, environment) pairs, of one or several projects. Each hosted environment has its own secrets and tokens. There is no central server.',
+    'One agent per cluster',
+    'One agent on the manager hosts any number of (project, environment) pairs, of one or several projects. Additional servers in a multi-server Swarm cluster run a small `kedgr node` service. Each hosted environment has its own secrets and tokens. There is no central control plane.',
   ],
   [
     'Swarm for stateless apps, Compose for stateful ones',
@@ -49,7 +49,7 @@ const opinions = [
   ],
   [
     'Protected environments pin by digest',
-    'A tag can move. On a `protected` environment the agent admits only a `sha256:` digest. A human admin can give a tag in a terminal on a clean checkout. The CLI resolves it, shows the digest and plan, and asks for confirmation. Automation and agent tokens give the digest.',
+    'A tag can move. On a `protected` environment the agent admits only a `sha256:` digest. A human administrator can pick a tag in the CLI. After checkout is frozen the CLI resolves it once, shows the full digest and plan, and asks before admission.',
   ],
   [
     "The manifest lives in the app's repository",
@@ -137,7 +137,7 @@ const features = [
   [
     'server',
     'Guided server setup',
-    'Installs Docker, Swarm and the agent over SSH. Setup reads the server from the manifest and saves the admin token in your OS credential store when available.',
+    'Installs Docker, Swarm, the agent and `kedgr node` across a multi-server Swarm cluster, over SSH. Setup reads the servers from the manifest and saves the admin token in your OS credential store when available.',
   ],
   [
     'terminal',
@@ -207,7 +207,7 @@ const rows: Row[] = [
     'Web UI, CLI, API',
   ]),
   row('What runs on the server', [
-    'Kedgr’s own agent (systemd), plus Docker',
+    'Kedgr’s own agent (systemd) on the manager, kedgr node on other cluster servers, plus Docker',
     'Docker and a kamal-proxy container. Kamal itself runs on your machine and works over SSH',
     'A control plane (web app, PostgreSQL, Traefik)',
     'A Coolify instance, which reaches servers over SSH',
@@ -239,7 +239,7 @@ const rows: Row[] = [
     'Deployed as apps or one-click apps',
   ]),
   row('Multi-server', [
-    'One agent per server, any number of hosted environments. A Swarm cluster is not set up by Kedgr yet',
+    'Yes: Swarm clusters with one agent on the manager and kedgr node on workers and extra managers. kedgr setup joins and labels every server in the manifest, with per-app and per-role placement',
     'Yes, a list of hosts',
     'Remote servers, or Swarm nodes',
     'Yes, standalone servers. Swarm is deprecated',
@@ -541,7 +541,7 @@ const plain = (text: string) => text.replace(/`/g, '');
     tone="muted"
     size="wide"
     eyebrow="How it works"
-    title="One agent on the server, one binary everywhere else"
+    title="One agent per cluster, one binary everywhere else"
     description="CI builds the images. Kedgr deploys them. The agent is only reachable from your private network."
   >
     <HowItWorks />
@@ -616,8 +616,8 @@ const plain = (text: string) => text.replace(/`/g, '');
           CI already builds your images, you run your own servers behind a VPN (one agent can host
           several projects or environments), and you want digest-pinned, health-gated deploys,
           backups, scheduled jobs and AI-agent approvals driven from a CLI and a terminal UI, in one
-          small binary. Kedgr is young: it reached v1.0.0 in December 2026 and took its new name
-          in v2.0.0.
+          small binary. Kedgr is young: it reached v1.0.0 in December 2026 and took its new name in
+          v2.0.0.
         </p>
       </Card>
       <Card>
@@ -625,9 +625,8 @@ const plain = (text: string) => text.replace(/`/g, '');
         <p class="mt-1.5 text-sm text-fg-muted">
           You want a web dashboard, builds on the server (buildpacks, Nixpacks,{' '}
           <code class="font-mono">git push</code>), users and roles for a team beyond token scopes,
-          one-click templates, a multi-server cluster set up and shown for you, or an alert channel
-          other than Telegram or an HTTP webhook. It also needs a private network to reach the
-          agent.
+          one-click templates, or an alert channel other than Telegram or an HTTP webhook. It also
+          needs a private network to reach the agent.
         </p>
       </Card>
     </div>
