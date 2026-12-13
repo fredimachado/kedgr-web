@@ -1,0 +1,112 @@
+---
+// A still of `kedgr ui`, drawn as text so it stays sharp at any width. It mirrors the first frame
+// of the recording further down the page, and is one image to assistive tech.
+const key = 'text-secondary-text';
+const deploys = [
+  ['26m ago', '0.1.1-alpha.141 · sha256:b4352e5e', 'commit 3143e99b0a9…', false],
+  ['4h ago', '0.1.1-alpha.137 · sha256:799a1f71', 'commit 1a7e46d96a4…', true],
+  ['5h ago', '0.1.1-alpha.137 · sha256:799a1f71', 'commit 15f3e660639…', true],
+] as const;
+const keys = [
+  ['↑/k', 'up'],
+  ['R', 'restart'],
+  ['b', 'roll back'],
+  ['l', 'logs'],
+  ['esc', 'back'],
+  ['q', 'quit'],
+];
+---
+
+<div
+  role="img"
+  aria-label="The kedgr ui Apps tab for the dev environment: the admin app is healthy with 1 of 1 replicas running, and its three most recent deploys succeeded."
+  class="overflow-hidden rounded-t-md border border-b-0 border-line bg-sunken text-left"
+>
+  <div class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
+    <span class="flex gap-1.5">
+      <i class="size-2.5 rounded-full bg-neutral-600"></i>
+      <i class="size-2.5 rounded-full bg-neutral-600"></i>
+      <i class="size-2.5 rounded-full bg-neutral-600"></i>
+    </span>
+    <span class="font-mono text-xs text-fg-muted">kedgr ui -e dev</span>
+  </div>
+  <div class="overflow-hidden">
+    <div class="min-w-[40rem] px-3 pt-4 pb-5 font-mono text-xs/5 whitespace-nowrap text-fg-muted sm:px-5 sm:text-sm/6">
+      <div class="flex justify-between bg-[#101a3a]">
+        <span>
+          <span class="inline-block px-3 text-fg">kedgr</span>
+          <span class="inline-block bg-secondary-text px-3 font-medium text-neutral-950">
+            ncafe/dev
+          </span>
+        </span>
+        <span class="px-3">server-1</span>
+      </div>
+      <div class="flex justify-between px-3">
+        <span class="flex gap-2">
+          <span class="bg-secondary-text px-3 font-medium text-neutral-950">1 Apps</span>
+          <span class="px-3">2 Logs</span>
+          <span class="px-3">3 Server</span>
+          <span class="px-3">4 Approvals</span>
+        </span>
+        <span class="text-fg-subtle">? help</span>
+      </div>
+      <div class="rounded-[0.375rem] border border-line px-4 pt-3 pb-10">
+        <p class:list={[key, 'font-medium']}>Apps → admin</p>
+        <p class="flex gap-4">
+          <span class="font-medium text-fg">admin</span>
+          <span>image</span>
+          <span class="text-success">● healthy</span>
+          <span>1/1 running</span>
+          <span>sha256:b4352e5e</span>
+        </p>
+        <p class="mt-4 flex gap-4">
+          <span class:list={[key, 'font-medium']}>Roles</span>
+          <span class="text-fg-subtle">1 role</span>
+        </p>
+        <p class="flex gap-4 pl-5">
+          <span class="text-fg">api</span>
+          <span class="text-success">1/1 running</span>
+        </p>
+        <p class="flex gap-3 pl-7">
+          <span class="text-fg-subtle">└─</span>
+          <span class="text-success">● running · healthy</span>
+          <span>restarts 0 · sha256:b4352e5e</span>
+        </p>
+        <p class="mt-4 flex gap-4">
+          <span class:list={[key, 'font-medium']}>Recent deploys</span>
+          <span class="text-fg-subtle">last 3</span>
+        </p>
+        {deploys.map(([when, release, commit, modified]) => (
+          <p class="flex gap-4 pl-5">
+            <span class="w-20 shrink-0 text-success">✓ {when}</span>
+            <span class="text-fg">{release}</span>
+            <span>{commit}</span>
+            {modified && <span class="text-warning">(modified)</span>}
+          </p>
+        ))}
+        <p class="mt-4 flex gap-4">
+          <span class:list={[key, 'font-medium']}>Jobs</span>
+          <span class="text-fg-subtle">0 jobs</span>
+        </p>
+        <p class="flex gap-4">
+          <span class:list={[key, 'font-medium']}>Backups</span>
+          <span class="text-fg-subtle">0 backups</span>
+        </p>
+      </div>
+      <div class="flex justify-between px-1 pt-2">
+        <span class="flex gap-3">
+          <span class="text-success">● connected</span>
+          <span>│ unlocked │ 0 pending</span>
+        </span>
+        <span>updated 2s ago</span>
+      </div>
+      <p class="flex gap-4 px-1">
+        {keys.map(([k, what]) => (
+          <span>
+            <span class={key}>{k}</span> {what}
+          </span>
+        ))}
+      </p>
+    </div>
+  </div>
+</div>

@@ -23,28 +23,23 @@ const glyphs = {
 } as const;
 ---
 
-<div
-  class="relative my-6 overflow-x-auto rounded-xl border border-line bg-surface shadow-xs"
-  role="region"
-  aria-label={caption}
-  tabindex="0"
->
-  <table class="w-full border-collapse text-sm" style={`min-width:${minWidth}`}>
+<div class="relative overflow-x-auto" role="region" aria-label={caption} tabindex="0">
+  <table
+    class="w-full border-collapse border-b border-line text-sm"
+    style={`min-width:${minWidth}`}
+  >
     <caption class="sr-only">{caption}</caption>
     <thead>
-      <tr class="bg-surface-2">
-        <th
-          scope="col"
-          class="sticky left-0 z-10 bg-surface-2 px-4 py-3 text-left font-semibold text-fg-muted"
-        >
-          Feature
+      <tr>
+        <th scope="col" class="sticky left-0 z-10 bg-bg px-0 py-4 text-left">
+          <span class="sr-only">Feature</span>
         </th>
         {columns.map((c) => (
           <th
             scope="col"
             class:list={[
-              'px-4 py-3 text-center font-semibold',
-              c.highlight ? 'bg-accent-soft text-accent-text' : 'text-fg-muted',
+              'px-4 py-4 text-left text-base font-medium',
+              c.highlight && 'rounded-t-md border-t-2 border-accent bg-surface',
             ]}
           >
             {c.label}
@@ -55,7 +50,10 @@ const glyphs = {
     <tbody>
       {rows.map((row) => (
         <tr class="border-t border-line">
-          <th scope="row" class="sticky left-0 z-10 bg-surface px-4 py-3 text-left font-medium">
+          <th
+            scope="row"
+            class="sticky left-0 z-10 w-40 bg-bg py-4 pr-4 text-left align-top font-medium"
+          >
             {row.feature}
             {row.note && (
               <span class="mt-0.5 block text-xs font-normal text-fg-muted">{row.note}</span>
@@ -65,20 +63,14 @@ const glyphs = {
             const value = row.values[c.key] ?? 'no';
             const glyph = glyphs[value as keyof typeof glyphs];
             return (
-              <td
-                class:list={[
-                  'px-4 py-3 align-top',
-                  glyph ? 'text-center' : 'text-left text-sm leading-snug',
-                  c.highlight && 'bg-accent-soft/60',
-                ]}
-              >
+              <td class:list={['px-4 py-4 align-top', c.highlight && 'bg-surface']}>
                 {glyph ? (
                   <span class:list={['inline-grid place-items-center', glyph.cls]}>
                     <Icon name={glyph.icon} size={18} strokeWidth={2.5} />
                     <span class="sr-only">{glyph.text}</span>
                   </span>
                 ) : (
-                  <span class="text-fg-muted">{value}</span>
+                  <span class={c.highlight ? 'font-medium text-fg' : 'text-fg-muted'}>{value}</span>
                 )}
               </td>
             );

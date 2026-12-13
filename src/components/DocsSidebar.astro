@@ -12,13 +12,13 @@ const { groups, current } = Astro.props;
 ---
 
 <nav aria-label="Documentation" class="docs-nav text-sm" data-docs-nav>
-  <ul class="grid gap-1">
+  <ul class="grid gap-2">
     {groups.map((group) => {
       const hasCurrent = group.items.some((i) => i.href === current);
       return (
         <li>
           <details open={hasCurrent || undefined} class="group/section" data-group>
-            <summary class="flex cursor-pointer list-none items-center justify-between rounded-md px-2 py-1.5 text-[0.8125rem] font-semibold tracking-wide text-fg uppercase select-none hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+            <summary class="flex cursor-pointer list-none items-center justify-between rounded-sm py-2 font-mono text-xs font-medium tracking-caps text-fg uppercase select-none hover:text-accent-text [&::-webkit-details-marker]:hidden">
               {group.title}
               <Icon
                 name="chevron-right"
@@ -26,13 +26,13 @@ const { groups, current } = Astro.props;
                 class="text-fg-subtle transition-transform duration-(--duration-base) ease-(--ease-standard) group-open/section:rotate-90"
               />
             </summary>
-            <ul class="mt-1 mb-3 ml-2 grid border-l border-line">
+            <ul class="mt-1 mb-4 grid border-l border-line">
               {group.items.map((item) => (
                 <li>
                   <a
                     href={item.href}
                     aria-current={item.href === current ? 'page' : undefined}
-                    class="-ml-px block border-l border-transparent py-1.5 pr-2 pl-4 text-fg-muted transition-colors duration-(--duration-fast) hover:border-line-strong hover:text-fg aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-text"
+                    class="-ml-px block border-l border-transparent py-1.5 pr-2 pl-4 text-fg-muted transition-colors duration-(--duration-fast) hover:border-line-strong hover:text-fg aria-[current=page]:border-accent-hover aria-[current=page]:text-accent-text"
                   >
                     {item.label}
                   </a>

@@ -1,5 +1,5 @@
 ---
-// A terminal window for CLI sessions and TUI captures. It stays dark in both themes, like a real one.
+// A terminal window for CLI sessions and TUI captures.
 // Lines are data, so the "typed" animation, the copy button (commands only) and the text a screen
 // reader gets all come from the same list.
 import Icon from './Icon.astro';
@@ -35,10 +35,7 @@ const timed = lines.map((line) => {
 });
 ---
 
-<figure
-  data-copy-root
-  class:list={['term my-6 overflow-hidden rounded-xl text-left shadow-md', className]}
->
+<figure data-copy-root class:list={['term my-6 overflow-hidden rounded-md text-left', className]}>
   <figcaption class="term-bar">
     <span class="term-dots" aria-hidden="true">
       <i></i>
@@ -90,11 +87,11 @@ const timed = lines.map((line) => {
 
 <style>
   .term {
-    --t-bg: #0b0a12;
-    --t-bar: #16131f;
-    --t-line: #2a2740;
-    --t-fg: #e8e6f5;
-    --t-dim: #8b87a3;
+    --t-bg: var(--sunken);
+    --t-bar: var(--surface);
+    --t-line: var(--line);
+    --t-fg: var(--fg);
+    --t-dim: var(--fg-muted);
     border: 1px solid var(--t-line);
     background: var(--t-bg);
     color: var(--t-fg);
@@ -115,7 +112,7 @@ const timed = lines.map((line) => {
     width: 0.625rem;
     height: 0.625rem;
     border-radius: 9999px;
-    background: #3e3a5c;
+    background: var(--color-neutral-600);
   }
   .term-title {
     flex: 1;
@@ -132,21 +129,21 @@ const timed = lines.map((line) => {
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border-radius: 0.5rem;
+    border-radius: var(--radius-sm);
     color: var(--t-dim);
     transition:
       background var(--duration-fast),
       color var(--duration-fast);
   }
   .term-copy:hover:not(:disabled) {
-    background: #2a2740;
+    background: var(--surface-2);
     color: var(--t-fg);
   }
   .term-copy:disabled {
     display: none;
   }
   .term-copy[data-copied] {
-    color: #4ade80;
+    color: var(--success);
   }
   .term-body {
     margin: 0;
@@ -167,23 +164,23 @@ const timed = lines.map((line) => {
     white-space: pre;
   }
   .term-prompt {
-    color: #9d8cff;
+    color: var(--accent-text);
     user-select: none;
   }
   .t-ok {
-    color: #4ade80;
+    color: var(--success);
   }
   .t-warn {
-    color: #facc15;
+    color: var(--warning);
   }
   .t-err {
-    color: #f87171;
+    color: var(--danger);
   }
   .t-info {
-    color: #67e8f9;
+    color: var(--info);
   }
   .t-accent {
-    color: #b8acff;
+    color: var(--accent-text);
   }
   .t-dim {
     color: var(--t-dim);

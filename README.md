@@ -7,7 +7,7 @@ documentation built from the kedgr repository's user guide and v1 spec, with sea
 
 Astro 7, Tailwind CSS 4 (tokens in CSS with `@theme`), Shiki for code, Geist and Geist Mono
 self-hosted through Fontsource, Lucide icons inlined at build time, Pagefind for search. No UI
-framework: a few small vanilla scripts (theme, copy, tabs, search palette, menus, scroll spy).
+framework: a few small vanilla scripts (copy, tabs, search palette, menus, scroll spy).
 
 ## Commands
 
@@ -123,12 +123,13 @@ actions weekly. Every action in the workflow is pinned by commit SHA.
 
 ## Design system
 
-Tokens are in `src/styles/global.css`: raw scales (`ink`, `berth`), semantic roles that switch with the
-theme (`bg`, `surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. Components in
-`src/components` use roles only. `/design` shows all of it, with live contrast ratios.
+Tokens are in `src/styles/global.css`: raw scales (`neutral`, `blue`, `violet`), semantic roles (`bg`,
+`surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. They mirror the design file in
+Paper. The site is dark only. Components in `src/components` use roles only. `/design` shows all of
+it, with live contrast ratios.
 
-- **Colour:** continuity with the terminal UI. `berth` (the accent, violet) keeps the TUI's accent at 400
-  (`#9d8cff`, dark) and 600 (`#5b3fd9`, light).
+- **Colour:** near-black surfaces, white text and one blue accent (`#146ef5`). Violet (`#9d8cff`, the
+  terminal UI's accent) is kept for what AI agents do and for the terminal UI still.
 - **Type:** Geist for the interface and headings, Geist Mono for code.
 - **Logo:** a "K" drawn as a quay post with two mooring lines made fast to it (`src/components/Logo.astro`).
 - **Layout of the docs**, after Laravel's: top bar, collapsible sidebar, the article, and "On this
@@ -141,8 +142,8 @@ Rendered Markdown gets its code blocks, heading anchors, tables and `> [!NOTE]` 
 
 Skip link, landmarks, visible focus, keyboard-operable menus, tabs and palette (a native `<dialog>`),
 `aria-current` for the current page, `prefers-reduced-motion` respected. axe-core (WCAG 2.2 AA and
-best-practice rules) reports nothing on the home page, docs pages and 404, in light and dark, at 390,
-768 and 1440px.
+best-practice rules) reported nothing on the home page, docs pages and 404 at 390, 768 and 1440px
+before the December 2026 redesign. It has not been run again since.
 
 ## License
 

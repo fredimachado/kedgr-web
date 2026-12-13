@@ -46,23 +46,20 @@ const icons = {
     </Button>
   </div>
 
-  <div class="mt-12 grid gap-5 md:grid-cols-2">
+  <div class="mt-12 grid gap-6 md:grid-cols-2">
     {GROUPS.map((g) => {
       const items = docs.filter((d) => d.data.group === g.id);
       return (
         <Card id={g.id} class="scroll-mt-24">
-          <span class="mb-4 grid size-10 place-items-center rounded-lg border border-accent-line bg-accent-soft text-accent-text">
+          <span class="mb-4 grid size-10 place-items-center rounded-sm border border-accent-line bg-accent-soft text-accent-text">
             <Icon name={icons[g.id]} size={20} />
           </span>
-          <h2 class="text-lg font-semibold tracking-tight">{g.title}</h2>
+          <h2 class="text-lg/7 font-medium tracking-tight">{g.title}</h2>
           <p class="mt-1 text-sm text-fg-muted">{g.description}</p>
-          <ul class="mt-4 grid gap-1 border-t border-line pt-3 text-sm">
+          <ul class="mt-5 gap-x-6 border-t border-line pt-4 text-sm sm:columns-2">
             {items.map((d) => (
               <li>
-                <a
-                  href={d.data.url}
-                  class="block rounded-sm py-0.5 text-fg-muted hover:text-accent-text"
-                >
+                <a href={d.data.url} class="block rounded-sm py-1 text-fg-muted hover:text-fg">
                   {d.data.label}
                 </a>
               </li>
@@ -73,7 +70,7 @@ const icons = {
     })}
   </div>
 
-  <p class="mt-10 text-sm text-fg-subtle">
+  <p class="mt-8 text-sm text-fg-muted">
     These pages are the user guide and the v1 spec from the{' '}
     <a class="underline underline-offset-2 hover:text-fg" href={SITE.repo}>
       kedgr repository
