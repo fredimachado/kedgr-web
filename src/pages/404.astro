@@ -5,15 +5,17 @@ import Button from '../components/Button.astro';
 ---
 
 <BaseLayout title="Page not found" noindex>
-  <Container size="narrow" class="py-28 text-center">
-    <p class="font-mono text-sm text-accent-text">404</p>
-    <h1 class="mt-3 text-4xl font-semibold tracking-tight">Nothing is moored here</h1>
-    <p class="mt-4 text-fg-muted">
+  <Container size="narrow" class="py-20 text-center lg:py-40">
+    <p class="eyebrow">404</p>
+    <h1 class="mt-4 text-3xl font-semibold tracking-display lg:text-4xl">Nothing is moored here</h1>
+    <p class="mt-6 text-[1.125rem]/7 text-fg-muted lg:text-lg">
       This page does not exist. The documentation starts at the docs home.
     </p>
     <div class="mt-8 flex justify-center gap-3">
-      <Button href="/">Home</Button>
-      <Button href="/docs" variant="secondary">
+      <Button href="/" size="lg">
+        Home
+      </Button>
+      <Button href="/docs/" variant="secondary" size="lg">
         Documentation
       </Button>
     </div>

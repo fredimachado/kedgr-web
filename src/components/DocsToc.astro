@@ -10,17 +10,17 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
 
 {items.length > 0 && (
   <nav aria-labelledby="toc-title" data-toc class="text-sm">
-    <h2 id="toc-title" class="mb-3 text-xs font-semibold tracking-wider text-fg uppercase">
+    <h2 id="toc-title" class="mb-3 font-mono text-xs font-medium tracking-caps text-fg uppercase">
       On this page
     </h2>
-    <ul class="grid border-l border-line">
+    <ul class="grid">
       {items.map((h) => (
         <li>
           <a
             href={`#${h.slug}`}
             class:list={[
-              '-ml-px block border-l border-transparent py-1 pr-2 text-fg-muted transition-colors duration-(--duration-fast) hover:text-fg aria-[current=location]:border-accent aria-[current=location]:font-medium aria-[current=location]:text-accent-text',
-              h.depth === 3 ? 'pl-7' : 'pl-4',
+              'block py-1.5 pr-2 text-fg-muted transition-colors duration-(--duration-fast) hover:text-fg aria-[current=location]:text-accent-text',
+              h.depth === 3 && 'pl-4',
             ]}
           >
             {h.text}

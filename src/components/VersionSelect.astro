@@ -13,14 +13,14 @@ const { versions, current } = Astro.props;
 
 <details class="version-select relative" data-version-select>
   <summary
-    class="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg-muted transition-colors duration-(--duration-fast) select-none hover:bg-surface-2 hover:text-fg [&::-webkit-details-marker]:hidden"
+    class="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 font-mono text-xs text-fg-muted transition-colors duration-(--duration-fast) select-none hover:border-line-strong hover:text-fg [&::-webkit-details-marker]:hidden"
     aria-label={`Documentation version: ${current}`}
   >
     {current}
-    <Icon name="chevron-down" size={14} />
+    <Icon name="chevron-down" size={12} />
   </summary>
   <ul
-    class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+    class="absolute left-0 z-50 mt-2 w-52 rounded-md border border-line bg-surface p-1.5 shadow-lg"
     aria-label="Versions"
   >
     {versions.map((v) => (
@@ -30,7 +30,7 @@ const { versions, current } = Astro.props;
           target={v.external ? '_blank' : undefined}
           rel={v.external ? 'noopener' : undefined}
           aria-current={v.label === current ? 'true' : undefined}
-          class="flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg aria-[current=true]:text-fg"
+          class="flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg aria-[current=true]:text-fg"
         >
           <span>
             {v.label}

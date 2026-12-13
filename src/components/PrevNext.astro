@@ -16,12 +16,12 @@ const { prev, next, class: className = 'mt-16' } = Astro.props;
       <a
         href={prev.href}
         rel="prev"
-        class="group rounded-xl border border-line bg-surface p-4 transition duration-(--duration-base) hover:border-accent-line hover:shadow-md"
+        class="group rounded-md border border-line bg-surface p-5 transition-colors duration-(--duration-base) hover:border-line-strong hover:bg-surface-2"
       >
         <span class="flex items-center gap-1 text-xs font-medium text-fg-muted">
           <Icon name="arrow-left" size={14} /> Previous
         </span>
-        <span class="mt-1 block font-semibold group-hover:text-accent-text">{prev.label}</span>
+        <span class="mt-1 block font-medium">{prev.label}</span>
       </a>
     ) : (
       <span />
@@ -30,12 +30,12 @@ const { prev, next, class: className = 'mt-16' } = Astro.props;
       <a
         href={next.href}
         rel="next"
-        class="group rounded-xl border border-line bg-surface p-4 text-right transition duration-(--duration-base) hover:border-accent-line hover:shadow-md"
+        class="group rounded-md border border-line bg-surface p-5 text-right transition-colors duration-(--duration-base) hover:border-line-strong hover:bg-surface-2"
       >
         <span class="flex items-center justify-end gap-1 text-xs font-medium text-fg-muted">
           Next <Icon name="arrow-right" size={14} />
         </span>
-        <span class="mt-1 block font-semibold group-hover:text-accent-text">{next.label}</span>
+        <span class="mt-1 block font-medium">{next.label}</span>
       </a>
     )}
   </nav>

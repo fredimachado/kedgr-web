@@ -6,7 +6,10 @@ interface Props {
   eyebrow?: string;
   title?: string;
   description?: string;
-  tone?: 'default' | 'muted';
+  /** `split` puts the description beside the title; `center` stacks them in the middle. */
+  align?: 'split' | 'center';
+  /** A rule above the section. */
+  rule?: boolean;
   size?: 'narrow' | 'default' | 'wide';
   class?: string;
 }
@@ -16,36 +19,48 @@ const {
   eyebrow,
   title,
   description,
-  tone = 'default',
-  size = 'default',
+  align = 'split',
+  rule = false,
+  size = 'wide',
   class: className,
 } = Astro.props;
 const headingId = id && title ? `${id}-title` : undefined;
+const center = align === 'center';
 ---
 
 <section
   id={id}
   aria-labelledby={headingId}
-  class:list={[
-    'py-16 sm:py-20',
-    tone === 'muted' && 'border-y border-line bg-surface-2',
-    className,
-  ]}
+  class:list={['py-14 lg:py-20', rule && 'border-t border-line', className]}
 >
   <Container size={size}>
     {(eyebrow || title || description) && (
-      <header class="mb-10 max-w-2xl">
-        {eyebrow && (
-          <p class="mb-2 text-sm font-semibold tracking-wide text-accent-text uppercase">
-            {eyebrow}
+      <header
+        class:list={[
+          'mb-10 flex flex-col gap-6 lg:mb-16',
+          center
+            ? 'mx-auto max-w-narrow items-center text-center'
+            : 'lg:flex-row lg:items-end lg:justify-between lg:gap-20',
+        ]}
+      >
+        <div class:list={['flex flex-col gap-4', center ? 'items-center' : 'max-w-3xl']}>
+          {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+          {title && (
+            <h2 id={headingId} class="h-section">
+              {title}
+            </h2>
+          )}
+        </div>
+        {description && (
+          <p
+            class:list={[
+              'text-lg text-fg-muted text-pretty max-lg:text-[1.125rem]/7',
+              center ? 'max-w-[40rem]' : 'lg:w-[25rem] lg:shrink-0',
+            ]}
+          >
+            {description}
           </p>
         )}
-        {title && (
-          <h2 id={headingId} class="text-3xl font-semibold tracking-tight text-balance">
-            {title}
-          </h2>
-        )}
-        {description && <p class="mt-3 text-lg text-fg-muted text-pretty">{description}</p>}
       </header>
     )}
     <slot />
