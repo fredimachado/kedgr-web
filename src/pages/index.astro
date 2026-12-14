@@ -288,6 +288,18 @@ const rows: Row[] = [
     'yupyuy',
   ),
   row(
+    'Scheduled jobs',
+    [
+      'Jobs in the manifest. Each runs a command in an app’s container, on a cron schedule or on demand',
+      'No scheduler of its own. The docs show a cron role whose container runs your crontab',
+      'Commands on a cron schedule in app or Compose containers, and scripts on servers',
+      'Commands on a cron schedule inside an app or service container, with a record of each run',
+      'Cron tasks in app.json. Each runs in a one-off container',
+      'Not built in. The only schedule in its documentation is for its own image cleanup',
+    ],
+    'ypyyyn',
+  ),
+  row(
     'AI agent access',
     [
       'MCP server. Agent tokens, and changes held for approval on protected environments',
@@ -843,9 +855,9 @@ const plain = (text: string) => text.replace(/`/g, '');
         </p>
         <p class="mt-4 text-sm text-fg-muted">
           Kedgr’s author wrote this comparison, so read it with that in mind. Every cell comes from
-          the project’s own documentation or repository, checked on 2026-11-17. A question mark
-          means the documentation checked does not say, so treat it as unknown, not as “no”. The
-          same rows are in{' '}
+          the project’s own documentation or repository, checked on 2026-11-17, and on 2026-12-14
+          for scheduled jobs. A question mark means the documentation checked does not say, so treat
+          it as unknown, not as “no”. The same rows, except scheduled jobs, are in{' '}
           <a class="link" href={`${readme}#how-it-compares`}>
             the README
           </a>
@@ -867,6 +879,10 @@ const plain = (text: string) => text.replace(/`/g, '');
       <span class="inline-flex items-center gap-1.5">
         <Icon name="minus" size={14} strokeWidth={2.5} class="text-warning" />
         Partly, or with a condition
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <Icon name="x" size={14} strokeWidth={2.5} class="text-fg-subtle" />
+        No
       </span>
       <span class="inline-flex items-center gap-1.5">
         <Icon name="circle-help" size={14} strokeWidth={2.5} class="text-fg-subtle" />
