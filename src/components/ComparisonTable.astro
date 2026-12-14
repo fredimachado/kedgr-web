@@ -1,7 +1,9 @@
 ---
 import Icon from './Icon.astro';
 
-export type Cell = 'yes' | 'no' | 'partial' | (string & {});
+export type Mark = 'yes' | 'no' | 'partial' | 'unknown';
+/** A mark alone, a mark with the text a reader gets by pointing at it, or plain text. */
+export type Cell = Mark | { mark: Mark; text: string } | (string & {});
 export type Column = { key: string; label: string; highlight?: boolean };
 export type Row = { feature: string; note?: string; values: Record<string, Cell> };
 
@@ -19,64 +21,184 @@ const { columns, rows, caption, minWidth = '34rem' } = Astro.props;
 const glyphs = {
   yes: { icon: 'check', cls: 'text-success', text: 'Yes' },
   no: { icon: 'x', cls: 'text-fg-subtle', text: 'No' },
-  partial: { icon: 'minus', cls: 'text-warning', text: 'Partial' },
+  partial: { icon: 'minus', cls: 'text-warning', text: 'Partly' },
+  unknown: { icon: 'circle-help', cls: 'text-fg-subtle', text: 'Not documented' },
 } as const;
 ---
 
-<div class="relative overflow-x-auto" role="region" aria-label={caption} tabindex="0">
-  <table
-    class="w-full border-collapse border-b border-line text-sm"
-    style={`min-width:${minWidth}`}
+<div data-comparison>
+  <div
+    class="relative scroll-pl-40 overflow-x-auto"
+    role="region"
+    aria-label={caption}
+    tabindex="0"
   >
-    <caption class="sr-only">{caption}</caption>
-    <thead>
-      <tr>
-        <th scope="col" class="sticky left-0 z-10 bg-bg px-0 py-4 text-left">
-          <span class="sr-only">Feature</span>
-        </th>
-        {columns.map((c) => (
-          <th
-            scope="col"
-            class:list={[
-              'px-4 py-4 text-left text-base font-medium',
-              c.highlight && 'rounded-t-md border-t-2 border-accent bg-surface',
-            ]}
-          >
-            {c.label}
+    <table
+      class="w-full border-collapse border-b border-line text-sm"
+      style={`min-width:${minWidth}`}
+    >
+      <caption class="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="sticky left-0 z-10 bg-bg px-0 py-4 text-left">
+            <span class="sr-only">Feature</span>
           </th>
-        ))}
-      </tr>
-    </thead>
-    <tbody>
-      {rows.map((row) => (
-        <tr class="border-t border-line">
-          <th
-            scope="row"
-            class="sticky left-0 z-10 w-40 bg-bg py-4 pr-4 text-left align-top font-medium"
-          >
-            {row.feature}
-            {row.note && (
-              <span class="mt-0.5 block text-xs font-normal text-fg-muted">{row.note}</span>
-            )}
-          </th>
-          {columns.map((c) => {
-            const value = row.values[c.key] ?? 'no';
-            const glyph = glyphs[value as keyof typeof glyphs];
-            return (
-              <td class:list={['px-4 py-4 align-top', c.highlight && 'bg-surface']}>
-                {glyph ? (
-                  <span class:list={['inline-grid place-items-center', glyph.cls]}>
-                    <Icon name={glyph.icon} size={18} strokeWidth={2.5} />
-                    <span class="sr-only">{glyph.text}</span>
-                  </span>
-                ) : (
-                  <span class={c.highlight ? 'font-medium text-fg' : 'text-fg-muted'}>{value}</span>
-                )}
-              </td>
-            );
-          })}
+          {columns.map((c) => (
+            <th
+              scope="col"
+              class:list={[
+                'px-4 py-4 text-left text-base font-medium',
+                c.highlight && 'rounded-t-md border-t-2 border-accent bg-surface',
+              ]}
+            >
+              {c.label}
+            </th>
+          ))}
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr class="border-t border-line">
+            <th
+              scope="row"
+              class="sticky left-0 z-10 w-40 bg-bg py-4 pr-4 text-left align-top font-medium"
+            >
+              {row.feature}
+              {row.note && (
+                <span class="mt-0.5 block text-xs font-normal text-fg-muted">{row.note}</span>
+              )}
+            </th>
+            {columns.map((c) => {
+              const value = row.values[c.key] ?? 'no';
+              const mark = typeof value === 'object' ? value.mark : value;
+              const detail = typeof value === 'object' ? value.text : undefined;
+              const glyph = glyphs[mark as Mark];
+              return (
+                <td class:list={['px-4 py-4 align-top', c.highlight && 'bg-surface']}>
+                  {glyph && detail ? (
+                    // The button's name carries the text, so it does not depend on the tooltip.
+                    <button
+                      type="button"
+                      data-tip={detail}
+                      class:list={[
+                        '-m-1.5 grid size-8 cursor-default place-items-center rounded-sm hover:bg-surface-2',
+                        glyph.cls,
+                      ]}
+                    >
+                      <Icon name={glyph.icon} size={18} strokeWidth={2.5} />
+                      <span class="sr-only">
+                        {glyph.text}. {detail}
+                      </span>
+                    </button>
+                  ) : glyph ? (
+                    <span class:list={['inline-grid place-items-center', glyph.cls]}>
+                      <Icon name={glyph.icon} size={18} strokeWidth={2.5} />
+                      <span class="sr-only">{glyph.text}</span>
+                    </span>
+                  ) : (
+                    <span class={c.highlight ? 'font-medium text-fg' : 'text-fg-muted'}>
+                      {value}
+                    </span>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <!-- One tooltip for the table. It is fixed, so the scrolling region does not clip it. -->
+  <div
+    data-tip-box
+    hidden
+    aria-hidden="true"
+    class="fixed top-0 left-0 z-50 w-max max-w-72 rounded-sm border border-line-strong bg-surface-2 px-3 py-2 text-sm text-fg shadow-lg"
+  ></div>
 </div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-comparison]').forEach((root) => {
+    const box = root.querySelector<HTMLElement>('[data-tip-box]')!;
+    const GAP = 8;
+    let shown: HTMLElement | null = null;
+    let timer = 0;
+
+    function place() {
+      if (!shown) return;
+      const t = shown.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      const left = Math.max(
+        GAP,
+        Math.min(t.left + t.width / 2 - b.width / 2, window.innerWidth - b.width - GAP),
+      );
+      const above = t.top - b.height - GAP;
+      const top = above >= GAP ? above : t.bottom + GAP;
+      box.style.left = `${Math.round(left)}px`;
+      box.style.top = `${Math.round(top)}px`;
+    }
+
+    function show(target: HTMLElement) {
+      clearTimeout(timer);
+      shown = target;
+      box.textContent = target.dataset.tip ?? '';
+      box.hidden = false;
+      box.style.left = '0px';
+      box.style.top = '0px';
+      place();
+    }
+
+    function hide() {
+      clearTimeout(timer);
+      shown = null;
+      box.hidden = true;
+    }
+
+    // A short delay lets the pointer cross the gap from the mark to the tooltip.
+    const hideSoon = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(hide, 120);
+    };
+    const tipOf = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-tip]');
+
+    root.addEventListener('pointerover', (e) => {
+      const t = tipOf(e);
+      if (t && e.pointerType === 'mouse') show(t);
+    });
+    root.addEventListener('pointerout', (e) => {
+      if (e.pointerType === 'mouse' && tipOf(e)) hideSoon();
+    });
+    box.addEventListener('pointerenter', () => clearTimeout(timer));
+    box.addEventListener('pointerleave', hideSoon);
+
+    root.addEventListener('focusin', (e) => {
+      const t = tipOf(e);
+      if (t) show(t);
+    });
+    root.addEventListener('focusout', (e) => {
+      if (tipOf(e)) hide();
+    });
+    // A tap does not hover, and Safari on iOS does not focus a button on a tap.
+    root.addEventListener('click', (e) => {
+      const t = tipOf(e);
+      if (t) show(t);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      const target = e.target as Node;
+      if (shown && !shown.contains(target) && !box.contains(target)) hide();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hide();
+    });
+    // After a scroll the mark may sit under the first column or off screen: then the tooltip goes.
+    const follow = () => {
+      if (!shown) return;
+      const t = shown.getBoundingClientRect();
+      const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+      if (at && shown.contains(at)) place();
+      else hide();
+    };
+    window.addEventListener('scroll', follow, { passive: true, capture: true });
+    window.addEventListener('resize', place);
+  });
+</script>

@@ -192,11 +192,113 @@ const columns: Column[] = [
   { key: 'dokku', label: 'Dokku' },
   { key: 'caprover', label: 'CapRover' },
 ];
-const row = (feature: string, v: [string, string, string, string, string, string]): Row => ({
+const marks = { y: 'yes', p: 'partial', n: 'no', u: 'unknown' } as const;
+// `codes` has one letter per column: y yes, p partly, n no, u the documentation does not say. The
+// row then shows marks, and its text when a reader points at one. Without `codes` it shows the text.
+const row = (
+  feature: string,
+  v: [string, string, string, string, string, string],
+  codes?: string,
+): Row => ({
   feature,
-  values: Object.fromEntries(columns.map((c, i) => [c.key, v[i]])),
+  values: Object.fromEntries(
+    columns.map((c, i) => {
+      if (!codes) return [c.key, v[i]];
+      const mark = marks[codes[i] as keyof typeof marks];
+      if (!mark || (v[i] === '—') !== (mark === 'unknown'))
+        throw new Error(`${feature}: wrong mark for ${c.label}`);
+      return [
+        c.key,
+        { mark, text: v[i] === '—' ? 'The documentation checked does not say.' : v[i] },
+      ];
+    }),
+  ),
 });
 const rows: Row[] = [
+  row(
+    'Multi-server',
+    [
+      'Yes: Swarm clusters with one agent on the manager and kedgr node on workers and extra managers. kedgr setup joins and labels every server in the manifest, with per-app and per-role placement',
+      'Yes, a list of hosts',
+      'Remote servers, or Swarm nodes',
+      'Yes, standalone servers. Swarm is deprecated',
+      'One server, or the k3s scheduler',
+      'Yes, Swarm nodes',
+    ],
+    'yyyypy',
+  ),
+  row(
+    'Zero-downtime deploys',
+    [
+      'New version starts first and must pass its health check',
+      'kamal-proxy switches traffic once the new container answers GET /up',
+      'With a health check you configure, via Swarm',
+      'Rolling update. Not for Compose apps, and no guarantee',
+      'Health checks, then traffic switches',
+      'Documented, with health checks and update settings',
+    ],
+    'yyypyy',
+  ),
+  row(
+    'Rollback',
+    [
+      'Automatic when a rollout fails. kedgr rollback to any recorded release',
+      'kamal rollback VERSION, from old containers kept for 3 days by default',
+      'Swarm rollback on failed health checks, and manual to a stored image',
+      'Manual, to a retained image',
+      '—',
+      'Revert in Version History',
+    ],
+    'yyyyuy',
+  ),
+  row(
+    'Public ingress and TLS',
+    [
+      'Automated Cloudflare Tunnel setup (tunnel, connector, hostnames and DNS records). No proxy on the server',
+      'kamal-proxy, with Let’s Encrypt on a single server',
+      'Traefik. Cloudflare Tunnel by a manual guide',
+      'Traefik (default), Caddy, or your own. Cloudflare Tunnel by a manual guide',
+      'nginx by default. Caddy, HAProxy, OpenResty and Traefik also documented',
+      'nginx with Let’s Encrypt',
+    ],
+    'yyyyyy',
+  ),
+  row(
+    'Backups',
+    [
+      'Volumes to S3-compatible storage on a schedule, restore, agent state snapshots',
+      '—',
+      'Database backups to S3 destinations, and volume backups',
+      'Scheduled database and volume backups to S3 and others',
+      'A documented manual procedure',
+      'Documented manual procedures',
+    ],
+    'yuyypp',
+  ),
+  row(
+    'Health checks and alerts',
+    [
+      'Probes and built-in conditions. Alerts to Telegram and an HTTP webhook',
+      '—',
+      'Notifications of deploy results (Slack, Discord, Telegram, email)',
+      'Monitoring and notifications (email, Discord, Telegram, Slack, Pushover, webhook)',
+      '—',
+      'NetData monitoring, with optional alerts',
+    ],
+    'yupyuy',
+  ),
+  row(
+    'AI agent access',
+    [
+      'MCP server. Agent tokens, and changes held for approval on protected environments',
+      '—',
+      'MCP server, with the permissions of its API key',
+      'MCP server, with the permissions of its API token',
+      '—',
+      '—',
+    ],
+    'yuyyuu',
+  ),
   row('Interface', [
     'CLI, terminal UI, MCP',
     'CLI',
@@ -237,30 +339,6 @@ const rows: Row[] = [
     'Plugins',
     'Deployed as apps or one-click apps',
   ]),
-  row('Multi-server', [
-    'Yes: Swarm clusters with one agent on the manager and kedgr node on workers and extra managers. kedgr setup joins and labels every server in the manifest, with per-app and per-role placement',
-    'Yes, a list of hosts',
-    'Remote servers, or Swarm nodes',
-    'Yes, standalone servers. Swarm is deprecated',
-    'One server, or the k3s scheduler',
-    'Yes, Swarm nodes',
-  ]),
-  row('Zero-downtime deploys', [
-    'New version starts first and must pass its health check',
-    'kamal-proxy switches traffic once the new container answers GET /up',
-    'With a health check you configure, via Swarm',
-    'Rolling update. Not for Compose apps, and no guarantee',
-    'Health checks, then traffic switches',
-    'Documented, with health checks and update settings',
-  ]),
-  row('Rollback', [
-    'Automatic when a rollout fails. kedgr rollback to any recorded release',
-    'kamal rollback VERSION, from old containers kept for 3 days by default',
-    'Swarm rollback on failed health checks, and manual to a stored image',
-    'Manual, to a retained image',
-    '—',
-    'Revert in Version History',
-  ]),
   row('Secrets', [
     'Encrypted in the agent, write-only',
     '.kamal/secrets, with 1Password, LastPass and Bitwarden helpers',
@@ -268,38 +346,6 @@ const rows: Row[] = [
     'Environment variables',
     'Environment variables',
     'Environment variables',
-  ]),
-  row('Public ingress and TLS', [
-    'No proxy. Optional Cloudflare Tunnel managed by Kedgr',
-    'kamal-proxy, with Let’s Encrypt on a single server',
-    'Traefik. Cloudflare Tunnel by a manual guide',
-    'Traefik (default), Caddy, or your own. Cloudflare Tunnel by a manual guide',
-    'nginx by default. Caddy, HAProxy, OpenResty and Traefik also documented',
-    'nginx with Let’s Encrypt',
-  ]),
-  row('Backups', [
-    'Volumes to S3-compatible storage on a schedule, restore, agent state snapshots',
-    '—',
-    'Database backups to S3 destinations, and volume backups',
-    'Scheduled database and volume backups to S3 and others',
-    'A documented manual procedure',
-    'Documented manual procedures',
-  ]),
-  row('Health checks and alerts', [
-    'Probes and built-in conditions. Alerts to Telegram and an HTTP webhook',
-    '—',
-    'Notifications of deploy results (Slack, Discord, Telegram, email)',
-    'Monitoring and notifications (email, Discord, Telegram, Slack, Pushover, webhook)',
-    '—',
-    'NetData monitoring, with optional alerts',
-  ]),
-  row('AI agent access', [
-    'MCP server. Agent tokens, and changes held for approval on protected environments',
-    '—',
-    'MCP server, with the permissions of its API key',
-    'MCP server, with the permissions of its API token',
-    '—',
-    '—',
   ]),
   row('Written in', ['Go, one binary', 'Ruby', 'TypeScript', 'PHP', 'Shell', 'TypeScript']),
   row('License', [
@@ -797,9 +843,9 @@ const plain = (text: string) => text.replace(/`/g, '');
         </p>
         <p class="mt-4 text-sm text-fg-muted">
           Kedgr’s author wrote this comparison, so read it with that in mind. Every cell comes from
-          the project’s own documentation or repository, checked on 2026-11-17. “—” means the
-          documentation checked does not say, so treat it as unknown, not as “no”. The same rows are
-          in{' '}
+          the project’s own documentation or repository, checked on 2026-11-17. A question mark
+          means the documentation checked does not say, so treat it as unknown, not as “no”. The
+          same rows are in{' '}
           <a class="link" href={`${readme}#how-it-compares`}>
             the README
           </a>
@@ -813,6 +859,21 @@ const plain = (text: string) => text.replace(/`/g, '');
       rows={rows}
       minWidth="65rem"
     />
+    <p class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-fg-muted">
+      <span class="inline-flex items-center gap-1.5">
+        <Icon name="check" size={14} strokeWidth={2.5} class="text-success" />
+        Yes
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <Icon name="minus" size={14} strokeWidth={2.5} class="text-warning" />
+        Partly, or with a condition
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <Icon name="circle-help" size={14} strokeWidth={2.5} class="text-fg-subtle" />
+        The documentation does not say
+      </span>
+      <span>Point at a mark, or tap it, to read the detail.</span>
+    </p>
     <div class="mt-10 grid gap-6 md:grid-cols-2 lg:gap-8">
       <Card padding="lg">
         <h3 class="flex items-center gap-3 text-lg/7 font-medium tracking-tight">
