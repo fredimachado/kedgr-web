@@ -1037,20 +1037,18 @@ const plain = (text: string) => text.replace(/`/g, '');
       <div>
         <p class="text-[1.125rem]/7 lg:text-lg">
           Kedgr was called Berthy up to v1.0.1. Its tests run against a real Docker Swarm, a real
-          registry and fixtures. Since 2026-11-17 the owner has also run it by hand on Ubuntu
-          servers and an arm64 Raspberry Pi, with real Cloudflare, GHCR and Cloudflare R2. On
-          2026-12-12 and 2026-12-13 the v3.0.0 release candidates ran a cluster of two VPS servers,
-          with an API replica and a Cloudflare connector on each server and an encrypted shared
-          network.
+          registry and fixtures. Kedgr was also tested by hand on Ubuntu
+          servers and an arm64 Raspberry Pi, with real Cloudflare, GHCR and Cloudflare R2.
+          Kedgr v3.0.0 ran a cluster of two VPS servers, with an API replica and a Cloudflare
+          connector on each server and an encrypted shared network.
         </p>
         <p class="mt-6 text-fg-muted">
           Other runs restored encrypted PostgreSQL backups from R2, rebuilt a server from a state
           snapshot, and moved an environment to another server and back with{' '}
-          <code class="font-mono text-fg">kedgr migrate</code>. On 2026-12-14 the released v3.0.0
+          <code class="font-mono text-fg">kedgr migrate</code>. Kedgr v3.0.0
           upgraded a running agent in place. Not run on real servers: a cluster of more than two
           servers or more than one manager, a manager that goes down, and a server leaving a
-          cluster. The guide lists every run and the remaining gaps. Expect to find edge cases, and
-          try a non-production environment first.
+          cluster. Expect to find edge cases, and try a non-production environment first.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button
