@@ -34,8 +34,9 @@ Node 24 (`.nvmrc`).
   `npm run check:preview` runs `kedgr config validate` on all 64 combinations; it needs a Kedgr CLI,
   so CI does not run it.
 - `/docs/` the docs landing page, and `/docs/<slug>/` for each page (47 pages, four groups).
-- `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page. They are
-  linked from the footer, marked `noindex` and left out of the sitemap.
+- `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page, in
+  `src/design`. `npm run dev` serves them. The built site does not have them (see `designPages` in
+  `astro.config.mjs`).
 - `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` (the 1200x630 social image).
   `npm run og` makes the image from `scripts/og.ts` and needs Chrome, Chromium or Edge
   (`CHROME_PATH` can name another browser executable). Run it by hand when the name, tagline,
@@ -126,7 +127,7 @@ actions weekly. Every action in the workflow is pinned by commit SHA.
 Tokens are in `src/styles/global.css`: raw scales (`neutral`, `violet`, `blue`), semantic roles (`bg`,
 `surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. They mirror the design file in
 Paper. The site is dark only. Components in `src/components` use roles only. `/design` shows all of
-it, with live contrast ratios.
+it, with live contrast ratios, under `npm run dev` only.
 
 - **Colour:** near-black surfaces, white text and one violet accent (`#6c4ff0`), with the terminal
   UI's own violet (`#9d8cff`) for accent text. Blue (`#146ef5`) is kept for what AI agents do.

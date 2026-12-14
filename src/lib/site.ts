@@ -46,9 +46,6 @@ export const footerLinks: { title: string; links: NavLink[] }[] = [
   },
   {
     title: 'This site',
-    links: [
-      { label: 'How Kedgr compares', href: '/#compare' },
-      { label: 'Design system', href: '/design' },
-    ],
+    links: [{ label: 'How Kedgr compares', href: '/#compare' }],
   },
 ];

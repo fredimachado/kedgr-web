@@ -7,12 +7,29 @@ import { kedgrThemes } from './src/lib/kedgr-themes';
 import { shikiFrame } from './src/lib/shiki-frame';
 import { rehypeProse } from './src/lib/rehype-prose';
 
+// The design system pages (src/design) are a working reference. They are served by `npm run dev`
+// only, and the built site has no /design.
+const designPages = {
+  name: 'design-pages',
+  hooks: {
+    /** @param {import('astro').HookParameters<'astro:config:setup'>} options */
+    'astro:config:setup': ({ command, injectRoute }) => {
+      if (command !== 'dev') return;
+      injectRoute({ pattern: '/design', entrypoint: './src/design/index.astro' });
+      injectRoute({
+        pattern: '/design/docs-sample',
+        entrypoint: './src/design/docs-sample.astro',
+      });
+    },
+  },
+};
+
 // https://astro.build/config
 export default defineConfig({
   site: 'https://kedgr.pages.dev',
   // Each page is /path/index.html: the URLs Pagefind and the sitemap list end in a slash.
   trailingSlash: 'always',
-  integrations: [sitemap({ filter: (page) => !page.includes('/design') })],
+  integrations: [sitemap(), designPages],
   vite: {
     plugins: [tailwindcss()],
   },
