@@ -300,6 +300,78 @@ const rows: Row[] = [
     'ypyyyn',
   ),
   row(
+    'Deploy by image digest',
+    [
+      'Every deploy is pinned by digest. A protected environment admits only a digest, never a mutable tag',
+      '—',
+      '—',
+      'A Docker Image application takes a SHA256 digest in place of a tag',
+      'git:from-image takes an image by digest, which the docs recommend over a reused tag',
+      'The docs recommend an explicit tag or digest for production',
+    ],
+    'yuuyyy',
+  ),
+  row(
+    'Approval before a change',
+    [
+      'A change an AI agent asks for on a protected environment waits for a person to approve it',
+      '—',
+      '—',
+      'In a pre-release only. Destructive config-as-code changes and fork pull request previews wait for approval',
+      '—',
+      '—',
+    ],
+    'yuupuu',
+  ),
+  row(
+    'Drift detection',
+    [
+      'A check every five minutes compares what Docker runs with the applied release, and warns when they differ',
+      '—',
+      'For Docker networks only. Verify and Sync compare its records with Docker',
+      '—',
+      '—',
+      '—',
+    ],
+    'yupuuu',
+  ),
+  row(
+    'Metrics',
+    [
+      'Live host and container metrics and the last hour, with no backend. Export over OpenTelemetry',
+      'A Prometheus metrics port on its proxy. No app CPU or memory metrics documented',
+      'Monitoring of applications and servers in the dashboard. Ships host and container metrics by Prometheus remote write',
+      'CPU and memory charts for servers, applications and databases. Not for Compose apps or one-click services',
+      '—',
+      'Server CPU, memory, disk and network through NetData. No per-app metrics documented',
+    ],
+    'ypypup',
+  ),
+  row(
+    'Move an app to another server',
+    [
+      'kedgr migrate moves an environment with its volumes in one command, with downtime. Single-server environments only',
+      '—',
+      'Transfer to another server moves an app, database or Compose service with its volumes',
+      'An API call migrates an app to another server, with its volume data on request',
+      'No move command. backup:export with storage, then backup:import on the other host',
+      'A manual procedure. The server backup carries the configuration, and you copy the volumes yourself',
+    ],
+    'yuyypp',
+  ),
+  row(
+    'Preview deployments',
+    [
+      'No environment per pull request. A dev environment can stand in for one preview',
+      '—',
+      'Per pull request, for applications deployed from GitHub. Off by default',
+      'Each pull or merge request gets its own deployment and domain, removed when it closes',
+      'Not in Dokku itself. Its official GitHub Action creates and destroys review apps',
+      'Not built in. A Git deploy follows the one branch configured for the app',
+    ],
+    'nuyypn',
+  ),
+  row(
     'AI agent access',
     [
       'MCP server. Agent tokens, and changes held for approval on protected environments',
@@ -855,9 +927,10 @@ const plain = (text: string) => text.replace(/`/g, '');
         </p>
         <p class="mt-4 text-sm text-fg-muted">
           Kedgr’s author wrote this comparison, so read it with that in mind. Every cell comes from
-          the project’s own documentation or repository, checked on 2026-11-17, and on 2026-12-14
-          for scheduled jobs. A question mark means the documentation checked does not say, so treat
-          it as unknown, not as “no”. The same rows, except scheduled jobs, are in{' '}
+          the project’s own documentation or repository, checked on 2026-11-17, or on 2026-12-14 for
+          the seven rows from scheduled jobs to preview deployments. A question mark means the
+          documentation checked does not say, so treat it as unknown, not as “no”. The rows checked
+          in November are also in{' '}
           <a class="link" href={`${readme}#how-it-compares`}>
             the README
           </a>
