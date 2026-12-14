@@ -123,13 +123,13 @@ actions weekly. Every action in the workflow is pinned by commit SHA.
 
 ## Design system
 
-Tokens are in `src/styles/global.css`: raw scales (`neutral`, `blue`, `violet`), semantic roles (`bg`,
+Tokens are in `src/styles/global.css`: raw scales (`neutral`, `violet`, `blue`), semantic roles (`bg`,
 `surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. They mirror the design file in
 Paper. The site is dark only. Components in `src/components` use roles only. `/design` shows all of
 it, with live contrast ratios.
 
-- **Colour:** near-black surfaces, white text and one blue accent (`#146ef5`). Violet (`#9d8cff`, the
-  terminal UI's accent) is kept for what AI agents do and for the terminal UI still.
+- **Colour:** near-black surfaces, white text and one violet accent (`#6c4ff0`), with the terminal
+  UI's own violet (`#9d8cff`) for accent text. Blue (`#146ef5`) is kept for what AI agents do.
 - **Type:** Geist for the interface and headings, Geist Mono for code.
 - **Logo:** a "K" drawn as a quay post with two mooring lines made fast to it (`src/components/Logo.astro`).
 - **Layout of the docs**, after Laravel's: top bar, collapsible sidebar, the article, and "On this

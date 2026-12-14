@@ -81,12 +81,12 @@ export const kedgrThemes = {
   dark: theme('kedgr-dark', 'dark', '#0D0D0D', {
     fg: '#FFFFFF',
     comment: '#898989',
-    keyword: '#8AB8FF',
+    keyword: '#C2B8FF',
     string: '#86EFAC',
     number: '#FACC15',
     fn: '#7DD3FC',
     type: '#D8D8D8',
     punct: '#ABABAB',
-    tag: '#8AB8FF',
+    tag: '#C2B8FF',
   }),
 };

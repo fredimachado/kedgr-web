@@ -60,7 +60,7 @@ export function ogPage(input: {
     height: ${height}px;
     margin: 0;
     overflow: hidden;
-    background: radial-gradient(ellipse 440px 410px at 83% 25%, #0a2a66, transparent 85%), #080808;
+    background: radial-gradient(ellipse 440px 410px at 83% 25%, #231a5e, transparent 85%), #080808;
     color: #ffffff;
     font-family: Geist;
   }
@@ -85,7 +85,7 @@ export function ogPage(input: {
     line-height: 1;
     letter-spacing: -4px;
   }
-  h1 span { display: block; color: #8ab8ff; }
+  h1 span { display: block; color: #c2b8ff; }
   p {
     position: absolute;
     top: 478px;
