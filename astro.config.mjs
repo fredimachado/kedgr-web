@@ -22,7 +22,7 @@ export default defineConfig({
     processor: unified({ rehypePlugins: [rehypeHeadingIds, rehypeProse] }),
     shikiConfig: {
       themes: kedgrThemes,
-      // The colours come from CSS variables, switched by the `.dark` class (see global.css).
+      // The colours come from CSS variables (see global.css), not from inline styles.
       defaultColor: false,
       transformers: [shikiFrame()],
     },

@@ -1,5 +1,5 @@
 ---
-// Horizontal page rhythm: one gutter (16px, then 24, then 32) and a few max widths.
+// Horizontal page rhythm: one gutter (20px, then 40, then 80) and a few max widths.
 interface Props {
   size?: 'narrow' | 'default' | 'wide' | 'full';
   as?: 'div' | 'section' | 'header' | 'footer' | 'nav';
@@ -9,14 +9,15 @@ interface Props {
 
 const { size = 'default', as: Tag = 'div', class: className, ...rest } = Astro.props;
 
+// Each width is the content width plus the widest gutter on both sides.
 const widths = {
-  narrow: 'max-w-3xl',
-  default: 'max-w-6xl',
+  narrow: 'max-w-[62.5rem]',
+  default: 'max-w-[77.5rem]',
   wide: 'max-w-[90rem]',
   full: 'max-w-none',
 };
 ---
 
-<Tag class:list={['mx-auto w-full px-4 sm:px-6 lg:px-8', widths[size], className]} {...rest}>
+<Tag class:list={['mx-auto w-full px-5 md:px-10 xl:px-20', widths[size], className]} {...rest}>
   <slot />
 </Tag>

@@ -2,7 +2,7 @@
 import Icon, { type IconName } from './Icon.astro';
 
 interface Props {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'inverse';
   size?: 'sm' | 'md' | 'lg';
   /** Renders an <a> when set, a <button> otherwise. */
   href?: string;
@@ -25,19 +25,21 @@ const {
 } = Astro.props;
 
 const variants = {
-  primary: 'bg-accent text-accent-fg shadow-xs hover:bg-accent-hover border border-transparent',
-  secondary: 'bg-surface text-fg border border-line-strong shadow-xs hover:bg-surface-2',
-  ghost: 'bg-transparent text-fg-muted border border-transparent hover:bg-surface-2 hover:text-fg',
+  primary: 'bg-accent text-accent-fg hover:bg-accent-hover border border-transparent',
+  secondary: 'bg-surface text-fg border border-line hover:bg-surface-2',
+  ghost: 'bg-transparent text-fg border border-transparent hover:bg-surface',
+  // On the blue banner, where the accent is the background.
+  inverse: 'bg-white text-neutral-950 hover:bg-neutral-100 border border-transparent',
 };
 const sizes = {
   sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-6 text-base gap-2.5',
+  md: 'h-11 px-5 text-base gap-2',
+  lg: 'h-13 px-6 text-base gap-2',
 };
-const iconSize = { sm: 14, md: 16, lg: 18 }[size];
+const iconSize = { sm: 14, md: 16, lg: 16 }[size];
 
 const classes = [
-  'inline-flex items-center justify-center rounded-lg font-medium whitespace-nowrap select-none',
+  'inline-flex items-center justify-center rounded-sm font-medium tracking-[-0.01em] whitespace-nowrap select-none',
   'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
   'disabled:pointer-events-none disabled:opacity-50',
   variants[variant],

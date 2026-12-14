@@ -2,7 +2,7 @@
 // The live manifest preview: pick parts of the todo app and watch its kedgr.yml change. The page
 // is rendered with the default parts, so it reads complete without JavaScript; the script below
 // types each change in, and src/lib/manifest-preview.ts decides what the file says.
-import Icon, { type IconName } from './Icon.astro';
+import Icon from './Icon.astro';
 import {
   DEFAULT_PARTS,
   PARTS,
@@ -15,41 +15,43 @@ const initial = new Set(DEFAULT_PARTS);
 const lines = manifestLines(initial);
 ---
 
-<div class="grid gap-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]" data-manifest-preview>
-  <div class="min-w-0">
-    <div
-      role="group"
-      aria-label="Parts of the todo app"
-      class="grid grid-cols-1 gap-2 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-1"
-    >
+<div
+  class="overflow-hidden rounded-md border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]"
+  data-manifest-preview
+>
+  <div class="flex min-w-0 flex-col lg:border-r lg:border-line">
+    <div role="group" aria-label="Parts of the todo app" class="grid xs:grid-cols-2 lg:grid-cols-1">
       {PARTS.map((part) => (
         <button
           type="button"
           data-part={part.id}
           aria-pressed={initial.has(part.id) ? 'true' : 'false'}
-          class="mp-part group flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left transition duration-(--duration-fast) ease-(--ease-standard) hover:border-line-strong aria-pressed:border-accent-line aria-pressed:bg-accent-soft"
+          class="mp-part group flex min-w-0 items-start gap-4 border-b border-line px-5 py-4 text-left transition-colors duration-(--duration-fast) ease-(--ease-standard) hover:bg-surface-2 aria-pressed:bg-surface-2 lg:px-6 lg:py-5"
         >
-          <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-fg-muted group-aria-pressed:border-accent-line group-aria-pressed:bg-surface group-aria-pressed:text-accent-text">
-            <Icon name={part.icon as IconName} size={18} />
+          <span class="mp-box mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm border border-line-strong text-transparent group-aria-pressed:border-accent group-aria-pressed:bg-accent group-aria-pressed:text-accent-fg">
+            <Icon name="check" size={14} strokeWidth={3} />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-sm font-semibold">{part.label}</span>
-            <span class="block text-xs text-fg-muted">{part.detail}</span>
-          </span>
-          <span class="mp-box grid size-5 shrink-0 place-items-center rounded-md border border-line-strong text-transparent group-aria-pressed:border-accent group-aria-pressed:bg-accent group-aria-pressed:text-accent-fg">
-            <Icon name="check" size={14} strokeWidth={3} />
+            <span class="block text-base font-medium">{part.label}</span>
+            <span class="block text-sm text-fg-muted">{part.detail}</span>
           </span>
         </button>
       ))}
     </div>
-    <label class="mt-4 inline-flex cursor-pointer items-center gap-2 text-sm text-fg-muted">
-      <input type="checkbox" data-typing checked class="size-4 accent-(--accent)" />
-      Typing animation
-    </label>
+    <div class="mt-auto grid gap-4 p-5 text-sm text-fg-muted lg:p-6">
+      <slot />
+      <label class="inline-flex cursor-pointer items-center gap-2">
+        <input type="checkbox" data-typing checked class="size-4 accent-(--accent)" />
+        Typing animation
+      </label>
+    </div>
     <p class="sr-only" aria-live="polite" data-status></p>
   </div>
 
-  <figure class="codeblock my-0 min-w-0 shadow-md" data-copy-root>
+  <figure
+    class="codeblock my-0 min-w-0 rounded-none border-0 max-lg:border-t max-lg:border-line"
+    data-copy-root
+  >
     <figcaption class="codeblock-bar">
       <span class="codeblock-title">kedgr.yml</span>
       <span class="codeblock-lang flex items-center gap-1.5">
@@ -389,37 +391,21 @@ const lines = manifestLines(initial);
 
   /* The colours of kedgr-themes.ts, so the preview matches the code blocks of the docs. */
   .mp-code .t-plain {
-    color: #1a1828;
+    color: #ffffff;
   }
   .mp-code .t-key {
-    color: #0e6f86;
+    color: #c2b8ff;
   }
   .mp-code .t-str {
-    color: #157a3c;
-  }
-  .mp-code .t-num {
-    color: #a8460f;
-  }
-  .mp-code .t-com,
-  .mp-code .t-punct {
-    color: #5c5774;
-  }
-  .dark .mp-code .t-plain {
-    color: #e8e6f5;
-  }
-  .dark .mp-code .t-key {
-    color: #67e8f9;
-  }
-  .dark .mp-code .t-str {
     color: #86efac;
   }
-  .dark .mp-code .t-num {
-    color: #fdba74;
+  .mp-code .t-num {
+    color: #facc15;
   }
-  .dark .mp-code .t-com {
-    color: #8b87a3;
+  .mp-code .t-com {
+    color: #898989;
   }
-  .dark .mp-code .t-punct {
-    color: #a9a5c0;
+  .mp-code .t-punct {
+    color: #ababab;
   }
 </style>

@@ -60,8 +60,8 @@ export function ogPage(input: {
     height: ${height}px;
     margin: 0;
     overflow: hidden;
-    background: radial-gradient(ellipse 440px 410px at 83% 25%, #423a67, transparent 85%), #0b0a12;
-    color: #e8e6f5;
+    background: radial-gradient(ellipse 440px 410px at 83% 25%, #231a5e, transparent 85%), #080808;
+    color: #ffffff;
     font-family: Geist;
   }
   header {
@@ -85,20 +85,20 @@ export function ogPage(input: {
     line-height: 1;
     letter-spacing: -4px;
   }
-  h1 span { display: block; color: #b8acff; }
+  h1 span { display: block; color: #c2b8ff; }
   p {
     position: absolute;
     top: 478px;
     left: 84px;
     margin: 0;
-    color: #a9a5c0;
+    color: #ababab;
     font-size: 28px;
   }
   footer {
     position: absolute;
     right: 84px;
     bottom: 74px;
-    color: #8b87a3;
+    color: #898989;
     font: 24px 'Geist Mono';
   }
 </style>

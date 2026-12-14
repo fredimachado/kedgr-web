@@ -7,7 +7,7 @@ documentation built from the kedgr repository's user guide and v1 spec, with sea
 
 Astro 7, Tailwind CSS 4 (tokens in CSS with `@theme`), Shiki for code, Geist and Geist Mono
 self-hosted through Fontsource, Lucide icons inlined at build time, Pagefind for search. No UI
-framework: a few small vanilla scripts (theme, copy, tabs, search palette, menus, scroll spy).
+framework: a few small vanilla scripts (copy, tabs, search palette, menus, scroll spy).
 
 ## Commands
 
@@ -33,7 +33,7 @@ Node 24 (`.nvmrc`).
   (`src/lib/manifest-preview.ts`) builds the todo app's `kedgr.yml` from the parts a visitor picks.
   `npm run check:preview` runs `kedgr config validate` on all 64 combinations; it needs a Kedgr CLI,
   so CI does not run it.
-- `/docs/` the docs landing page, and `/docs/<slug>/` for each page (46 pages, four groups).
+- `/docs/` the docs landing page, and `/docs/<slug>/` for each page (47 pages, four groups).
 - `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page. They are
   linked from the footer, marked `noindex` and left out of the sitemap.
 - `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` (the 1200x630 social image).
@@ -53,12 +53,12 @@ then use the same docs revision.
 `src/lib/split-guide.ts` is the single place that turns the two files into pages. It is pure and
 unit-tested (`tests/split-guide.test.ts`):
 
-| Source                                                                                            | Becomes                                                                                       |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Guide: "How to read the commands", "1. What Kedgr is", "2. Words you will see", "3. The todo app" | **Getting started**, 4 pages                                                                  |
-| Guide: each "### Step N. Title" of "4. Step by step"                                              | **Step by step**, 15 pages. The page title keeps "Step N."; the sidebar label and slug do not |
-| Guide: each "###" of "5. Reference", and "6. Limits and what is not there yet"                    | **Reference**, 9 pages                                                                        |
-| Spec: each "##"                                                                                   | **Specification**, 18 pages at `/docs/spec/<slug>/`                                           |
+| Source                                                                                            | Becomes                                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Guide: "How to read the commands", "1. What Kedgr is", "2. Words you will see", "3. The todo app" | **Getting started**, 4 pages                                                                                                          |
+| Guide: each "### Step N. Title" of "4. Step by step"                                              | **Step by step**, 16 pages: the 15 steps and "Add a second server". A step's title keeps "Step N."; its sidebar label and slug do not |
+| Guide: each "###" of "5. Reference", and "6. Limits and what is not there yet"                    | **Reference**, 9 pages                                                                                                                |
+| Spec: each "##"                                                                                   | **Specification**, 18 pages at `/docs/spec/<slug>/`                                                                                   |
 
 - "## Contents" is dropped (the sidebar replaces it); the guide's introduction is the docs landing page.
 - A page's sub-headings move up one or two levels, so the page title is the only h1.
@@ -123,12 +123,13 @@ actions weekly. Every action in the workflow is pinned by commit SHA.
 
 ## Design system
 
-Tokens are in `src/styles/global.css`: raw scales (`ink`, `berth`), semantic roles that switch with the
-theme (`bg`, `surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. Components in
-`src/components` use roles only. `/design` shows all of it, with live contrast ratios.
+Tokens are in `src/styles/global.css`: raw scales (`neutral`, `violet`, `blue`), semantic roles (`bg`,
+`surface`, `fg`, `accent`, and so on), type, radii, shadows and motion. They mirror the design file in
+Paper. The site is dark only. Components in `src/components` use roles only. `/design` shows all of
+it, with live contrast ratios.
 
-- **Colour:** continuity with the terminal UI. `berth` (the accent, violet) keeps the TUI's accent at 400
-  (`#9d8cff`, dark) and 600 (`#5b3fd9`, light).
+- **Colour:** near-black surfaces, white text and one violet accent (`#6c4ff0`), with the terminal
+  UI's own violet (`#9d8cff`) for accent text. Blue (`#146ef5`) is kept for what AI agents do.
 - **Type:** Geist for the interface and headings, Geist Mono for code.
 - **Logo:** a "K" drawn as a quay post with two mooring lines made fast to it (`src/components/Logo.astro`).
 - **Layout of the docs**, after Laravel's: top bar, collapsible sidebar, the article, and "On this
@@ -141,8 +142,8 @@ Rendered Markdown gets its code blocks, heading anchors, tables and `> [!NOTE]` 
 
 Skip link, landmarks, visible focus, keyboard-operable menus, tabs and palette (a native `<dialog>`),
 `aria-current` for the current page, `prefers-reduced-motion` respected. axe-core (WCAG 2.2 AA and
-best-practice rules) reports nothing on the home page, docs pages and 404, in light and dark, at 390,
-768 and 1440px.
+best-practice rules) reported nothing on the home page, docs pages and 404 at 390, 768 and 1440px
+before the December 2026 redesign. It has not been run again since.
 
 ## License
 

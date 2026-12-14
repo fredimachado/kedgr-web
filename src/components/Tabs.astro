@@ -21,11 +21,15 @@ interface Props {
 const { id, tabs, group, label = 'Options' } = Astro.props;
 ---
 
-<div class="tabs my-6" data-tabs data-group={group}>
+<div
+  class="tabs my-6 overflow-hidden rounded-md border border-line bg-surface"
+  data-tabs
+  data-group={group}
+>
   <div
     role="tablist"
     aria-label={label}
-    class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line"
+    class="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line px-4"
   >
     {tabs.map((tab, i) => (
       <button
@@ -36,7 +40,7 @@ const { id, tabs, group, label = 'Options' } = Astro.props;
         aria-selected={i === 0 ? 'true' : 'false'}
         tabindex={i === 0 ? 0 : -1}
         data-label={tab.label}
-        class="-mb-px shrink-0 rounded-t-md border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-fg-muted transition-colors duration-(--duration-fast) hover:text-fg aria-selected:border-accent aria-selected:text-accent-text"
+        class="shrink-0 border-b-2 border-transparent pt-3 pb-2.5 text-sm font-medium text-fg-muted transition-colors duration-(--duration-fast) hover:text-fg aria-selected:border-accent-hover aria-selected:text-fg"
       >
         {tab.label}
       </button>
@@ -49,7 +53,7 @@ const { id, tabs, group, label = 'Options' } = Astro.props;
       aria-labelledby={`${id}-tab-${tab.id}`}
       tabindex="0"
       hidden={i !== 0}
-      class="pt-4"
+      class="p-4"
     >
       <slot name={tab.id} />
     </div>

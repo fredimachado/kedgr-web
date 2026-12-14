@@ -2,7 +2,7 @@
 import Logo from './Logo.astro';
 import Icon from './Icon.astro';
 import Kbd from './Kbd.astro';
-import ThemeToggle from './ThemeToggle.astro';
+import Button from './Button.astro';
 import VersionSelect from './VersionSelect.astro';
 import { SITE, primaryNav, versions } from '../lib/site.ts';
 
@@ -24,36 +24,37 @@ const active = (href: string) => (owner?.href === href ? true : undefined);
 ---
 
 <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
-  <div class="mx-auto flex h-16 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
-    <a href="/" class="mr-2 rounded-md" aria-label="Kedgr, home">
+  <div class="mx-auto flex h-17 max-w-[90rem] items-center gap-4 px-5 md:gap-8 md:px-10 xl:px-20">
+    <a href="/" class="rounded-sm" aria-label="Kedgr, home">
       <Logo />
     </a>
 
-    <nav aria-label="Primary" class="hidden items-center gap-0.5 md:flex">
+    <nav aria-label="Primary" class="hidden items-center gap-6 md:flex">
       {primaryNav.map((link) => (
         <a
           href={link.href}
           aria-current={active(link.href) ? 'page' : undefined}
           target={link.external ? '_blank' : undefined}
           rel={link.external ? 'noopener' : undefined}
-          class="rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted transition-colors duration-(--duration-fast) hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
+          class="rounded-sm text-base font-medium tracking-[-0.01em] text-fg transition-colors duration-(--duration-fast) hover:text-fg-muted aria-[current=page]:text-accent-text"
         >
           {link.label}
         </a>
       ))}
+      {showVersion && <VersionSelect versions={versions} current={versions[0].label} />}
     </nav>
 
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex items-center gap-2 md:gap-6">
       <button
         type="button"
         data-search-open
         aria-haspopup="dialog"
         aria-label="Search documentation"
-        class="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 text-sm text-fg-muted transition-colors duration-(--duration-fast) hover:border-line-strong hover:text-fg md:w-40 md:px-3 lg:w-64 xl:w-72"
+        class="flex h-10 items-center gap-2.5 rounded-sm border border-line bg-surface pr-2.5 pl-3 text-sm text-fg-muted transition-colors duration-(--duration-fast) hover:border-line-strong hover:text-fg lg:w-60"
       >
         <Icon name="search" size={16} />
-        <span class="hidden flex-1 text-left md:block">Search docs</span>
-        <span class="hidden items-center gap-1 md:flex" aria-hidden="true">
+        <span class="hidden flex-1 text-left lg:block">Search docs</span>
+        <span class="hidden items-center gap-1 lg:flex" aria-hidden="true">
           <Kbd>
             <span data-mod>⌘</span>
           </Kbd>
@@ -61,23 +62,18 @@ const active = (href: string) => (owner?.href === href ? true : undefined);
         </span>
       </button>
 
-      {showVersion && (
-        <div class="hidden sm:block">
-          <VersionSelect versions={versions} current={versions[0].label} />
-        </div>
-      )}
-
       <a
         href={SITE.repo}
         target="_blank"
         rel="noopener"
-        aria-label="Kedgr on GitHub"
-        class="grid size-9 place-items-center rounded-lg text-fg-muted transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-fg"
+        class="hidden rounded-sm text-base font-medium tracking-[-0.01em] text-fg transition-colors duration-(--duration-fast) hover:text-fg-muted md:block"
       >
-        <Icon name="github" size={18} />
+        GitHub
       </a>
 
-      <ThemeToggle />
+      <Button href="/#install" class="max-sm:hidden">
+        Install
+      </Button>
 
       <button
         type="button"
@@ -85,7 +81,7 @@ const active = (href: string) => (owner?.href === href ? true : undefined);
         aria-expanded="false"
         aria-controls="mobile-nav"
         aria-label="Open menu"
-        class="grid size-9 place-items-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg md:hidden"
+        class="grid size-10 place-items-center rounded-sm text-fg hover:bg-surface md:hidden"
       >
         <Icon name="menu" size={20} class="[[aria-expanded=true]>&]:hidden" />
         <Icon name="x" size={20} class="hidden [[aria-expanded=true]>&]:block" />
@@ -94,25 +90,25 @@ const active = (href: string) => (owner?.href === href ? true : undefined);
   </div>
 
   <div id="mobile-nav" hidden class="border-t border-line bg-bg md:hidden">
-    <nav aria-label="Primary, mobile" class="mx-auto max-w-[90rem] px-4 py-3 sm:px-6">
-      <ul class="grid gap-0.5">
-        {primaryNav.map((link) => (
+    <nav aria-label="Primary, mobile" class="px-5 py-3">
+      <ul class="grid">
+        {[...primaryNav, { label: 'GitHub', href: SITE.repo, external: true }].map((link) => (
           <li>
             <a
               href={link.href}
               aria-current={active(link.href) ? 'page' : undefined}
               target={link.external ? '_blank' : undefined}
               rel={link.external ? 'noopener' : undefined}
-              class="flex items-center justify-between rounded-lg px-3 py-2.5 text-base font-medium text-fg-muted hover:bg-surface-2 hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg"
+              class="flex items-center justify-between border-b border-line py-3.5 text-base font-medium text-fg aria-[current=page]:text-accent-text"
             >
               {link.label}
-              {link.external && <Icon name="external-link" size={14} />}
+              {link.external && <Icon name="external-link" size={14} class="text-fg-subtle" />}
             </a>
           </li>
         ))}
       </ul>
       {showVersion && (
-        <p class="mt-3 flex flex-wrap items-center gap-2 border-t border-line px-3 pt-3 text-sm text-fg-muted">
+        <p class="flex flex-wrap items-center gap-2 pt-3 text-sm text-fg-muted">
           Version{' '}
           {versions.map((v, i) => (
             <a
@@ -120,13 +116,16 @@ const active = (href: string) => (owner?.href === href ? true : undefined);
               target={v.external ? '_blank' : undefined}
               rel={v.external ? 'noopener' : undefined}
               aria-current={i === 0 ? 'true' : undefined}
-              class="rounded-md border border-line px-2 py-0.5 hover:text-fg aria-[current=true]:border-accent-line aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text"
+              class="rounded-full border border-line px-2.5 py-0.5 font-mono text-xs hover:text-fg aria-[current=true]:border-accent-line aria-[current=true]:text-accent-text"
             >
               {v.label}
             </a>
           ))}
         </p>
       )}
+      <Button href="/#install" class="mt-4 w-full sm:hidden">
+        Install
+      </Button>
     </nav>
   </div>
 </header>

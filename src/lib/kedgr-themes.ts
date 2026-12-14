@@ -1,7 +1,7 @@
 import type { ThemeRegistration } from 'shiki';
 
-// Two Shiki themes built from the Kedgr tokens (see global.css). Every token colour keeps at
-// least 4.5:1 against the code background of its mode (`--sunken`): checked in the README.
+// The Shiki theme built from the Kedgr tokens (see global.css). Every token colour keeps at
+// least 4.5:1 against the code background (`--sunken`).
 type Palette = {
   fg: string;
   comment: string;
@@ -76,27 +76,17 @@ function theme(name: string, type: 'light' | 'dark', bg: string, c: Palette): Th
   };
 }
 
+// The site is dark only, so there is one theme. Shiki still needs it under a name.
 export const kedgrThemes = {
-  light: theme('kedgr-light', 'light', '#F3F1FA', {
-    fg: '#1A1828',
-    comment: '#5C5774',
-    keyword: '#5B3FD9',
-    string: '#157A3C',
-    number: '#A8460F',
-    fn: '#0A62A0',
-    type: '#9B1BA8',
-    punct: '#5C5774',
-    tag: '#0E6F86',
-  }),
-  dark: theme('kedgr-dark', 'dark', '#0F0D18', {
-    fg: '#E8E6F5',
-    comment: '#8B87A3',
-    keyword: '#B5A9FF',
+  dark: theme('kedgr-dark', 'dark', '#0D0D0D', {
+    fg: '#FFFFFF',
+    comment: '#898989',
+    keyword: '#C2B8FF',
     string: '#86EFAC',
-    number: '#FDBA74',
+    number: '#FACC15',
     fn: '#7DD3FC',
-    type: '#F0ABFC',
-    punct: '#A9A5C0',
-    tag: '#67E8F9',
+    type: '#D8D8D8',
+    punct: '#ABABAB',
+    tag: '#C2B8FF',
   }),
 };

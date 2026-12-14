@@ -27,6 +27,7 @@ The files the guide uses are in [`examples/todo/`](../examples/todo/). They pass
    13. [Update the database or the cache](#step-13-update-the-database-or-the-cache)
    14. [Clean up](#step-14-clean-up)
    15. [Rebuild a server](#step-15-rebuild-a-server)
+   - [Add a second server](#add-a-second-server)
 5. [Reference](#5-reference)
 6. [Limits and what is not there yet](#6-limits-and-what-is-not-there-yet)
 
@@ -47,7 +48,7 @@ The files the guide uses are in [`examples/todo/`](../examples/todo/). They pass
 - The exit code matters. `0` means done. `1` means the command failed or the agent recorded an unsuccessful operation. `2` means invalid command-line usage. `3` means an AI agent's change is held for approval. `4` means the outcome of an admitted operation is unknown. `130` means you stopped the local command with Ctrl-C. Interactive `exec -i` and `run -i` forward the remote command's exit code.
 - On a terminal, a changing remote command or `setup` prints one line to stderr before it does anything, dry runs included: `kedgr: todo/prod at http://192.168.50.5:7710` for a remote command, or `kedgr: todo/prod on ops@192.168.50.5` (or `on this server` with `--local`) for `setup`. When `KEDGR_ENV` chose the environment, the line ends with ` (environment from KEDGR_ENV)`. With stderr redirected, or under `--json` on stdout, nothing is added.
 - If the agent cannot be reached, human mode prints the address and reason to stderr. With `--json`, a standalone command or a batch deploy preflight prints an object on stdout with code `agent_connection_failed` and the diagnostic in `reason`. For a failure while submitting an app in a batch deploy, the object is under that app’s `result`, for example `{"apps":[{"app":"api","exit":1,"result":{"code":"agent_connection_failed","reason":"agent connection failed at 192.168.50.5:7710: connection refused"}}]}`. Check `apps[i].result.code` for those failures. When the agent may have admitted a deploy, rollback, restart, restore or promotion whose every answer was lost, the object also has `request_id`, and human mode prints two more lines after the diagnostic: `request id: <id>` and `the agent may have admitted this change: run kedgr follow with this request id in the same environment to follow it instead of starting another`. If the id came from `--request-id` and contains the token, it is not printed; the second line then reads `the agent may have admitted this change under the --request-id you gave: run kedgr follow with that --request-id in the same environment to follow it instead of starting another`. See [When the answer is lost](#flags-of-deploy). The command exits `1`. Ctrl-C during a read such as `ps` exits `130` without a connection-failure diagnostic.
-- In human-readable mode, longer waits show a delayed spinner on stderr. These include non-streaming reads, selected agent requests and preflights, setup steps, credential and secret operations, backups, job runs, cancellation, approvals and operation followers. Animation requires a supported terminal at least 30 columns wide. Short waits stay quiet. Results, steps, tables and records go to stdout, so `kedgr deploy ... > result.txt` shows progress while the file receives plain text. The CLI decides colour independently for each stream. An eligible terminal can show colour at any width. `NO_COLOR` turns colour off while the spinner still animates. Status words remain readable on dumb or unsupported terminals. A redirected stream keeps plain event text and never receives a progress frame. Only deploy and rollback followers with terminal stderr may request role rollout milestones. `--json` prints exactly one JSON object for that command shape, without terminal controls. After an event stream drops, the CLI retries status transport failures for up to two minutes starting when the first status GET begins. The reads and the waits between them count toward this budget. If the operation is still running when the agent answers, the CLI resumes from the last complete event ID. An expired budget, a refused watch request, or an invalid status response leaves the outcome unknown and exits `4`. The CLI emits no operation record when the outcome is unknown. Ctrl-C stops the local follower and exits `130`. SIGTERM exits `143`, and SIGHUP on Unix exits `129`. The CLI prints the operation ID and scoped `diagnostics` and `cancel` commands when it loses or interrupts an active watch. The operation may continue on the agent.
+- In human-readable mode, longer waits show a delayed spinner on stderr. These include non-streaming reads, selected agent requests and preflights, setup and migrate steps, credential and secret operations, backups, job runs, cancellation, approvals and operation followers. Animation requires a supported terminal at least 30 columns wide. Short waits stay quiet. Results, steps, tables and records go to stdout, so `kedgr deploy ... > result.txt` shows progress while the file receives plain text. The CLI decides colour independently for each stream. An eligible terminal can show colour at any width. `NO_COLOR` turns colour off while the spinner still animates. Status words remain readable on dumb or unsupported terminals. A redirected stream keeps plain event text and never receives a progress frame. Only deploy and rollback followers with terminal stderr may request role rollout milestones. `--json` prints exactly one JSON object for that command shape, without terminal controls. After an event stream drops, the CLI retries status transport failures for up to two minutes starting when the first status GET begins. The reads and the waits between them count toward this budget. If the operation is still running when the agent answers, the CLI resumes from the last complete event ID. An expired budget, a refused watch request, or an invalid status response leaves the outcome unknown and exits `4`. The CLI emits no operation record when the outcome is unknown. Ctrl-C stops the local follower and exits `130`. SIGTERM exits `143`, and SIGHUP on Unix exits `129`. The CLI prints the operation ID and scoped `diagnostics` and `cancel` commands when it loses or interrupts an active watch. The operation may continue on the agent.
 
 ---
 
@@ -119,7 +120,7 @@ A few decisions shape everything else:
 
 | Scope | You can |
 | --- | --- |
-| `read` | Look: `ps`, `describe`, `logs`, `stats`, `df`, `history`, `doctor`, `audit`, `checks`, `jobs`, `backup list`, `ingress status`, `approvals`. |
+| `read` | Look: `ps`, `describe`, `logs`, `stats`, `df`, `history`, `doctor`, `audit`, `checks`, `jobs`, `server list`, `backup list`, `ingress status`, `approvals`. |
 | `deploy` | Everything in `read`, plus deploy, promote, roll back, restart, scale, run jobs and backups, take the lock, apply ingress, read diagnostics. |
 | `admin` | Everything in `deploy`, plus secrets, `versions`, `exec`, `run`, `prune`, `restore`, `remove`, `destroy`, recreating stateful apps, `stateful clear`, `approve`, `reject` and `token`. A human admin token may list and resolve registry tags. An agent token cannot. |
 
@@ -158,7 +159,7 @@ You could put all three in one Compose file. Kedgr keeps them apart on purpose:
 - **`stateful` is per app.** The database is protected from being recreated. The cache and the API are not.
 - **Each app has its own history and rollback.** A bad API deploy rolls back without touching the database.
 - **Backups and restarts are scoped.** You can restart `redis` without touching `postgres`.
-- **Image apps support start-first rollouts.** With a Docker health check, Swarm can verify the replacement before stopping the previous task. With uptime health, Swarm can stop the previous task as soon as its replacement starts, before the uptime threshold passes. A failed update can interrupt traffic until Kedgr restores the previous release and verifies its workers.
+- **Image apps support start-first rollouts.** With a Docker health check, Swarm verifies the replacement before stopping the previous task; if a replacement fails, Swarm pauses the update so that slot and any slots Swarm had not reached keep their old replicas while Kedgr captures diagnostics and restores the previous version (except when an unhealthy new container exits with code 0, where Swarm can stop that slot's old replica until the restore is healthy). With uptime health, Swarm can stop the previous task as soon as its replacement starts, before the uptime threshold passes. A failed update can interrupt traffic until Kedgr restores the previous release and verifies its workers.
 
 ### What each environment looks like
 
@@ -175,14 +176,83 @@ You could put all three in one Compose file. Kedgr keeps them apart on purpose:
 
 #### Before you run it
 
+**Setup never types a password**, not for SSH and not for `sudo`. Your laptop must log in to the server with a key, and the account must be `root` or run `sudo` without a password. A fresh server, such as a Raspberry Pi where you log in with a password and `sudo` asks for it, has neither yet. [Log in with a key, and sudo without a password](#log-in-with-a-key-and-sudo-without-a-password) shows how to check and fix both.
+
 You need:
 
 - A Linux server with **systemd**, on a supported CPU architecture (amd64 or arm64). Docker Engine 25 or newer is fine; if Docker is missing, setup installs it.
 - A **private address** on that server that stays the same. Use a static address or a DHCP reservation because the agent and Docker's Swarm both bind to it. This guide uses `192.168.50.5`. See [The server's address changed](#the-servers-address-changed) if the server loses that address. Setup does not create the server, its firewall or its VPN. If the host uses `10.0.0.0/8`, before setup initializes a new Swarm, run `docker swarm init --advertise-addr <private-ip> --listen-addr <private-ip>:2377 --default-addr-pool <CIDR>` on the server with a pool disjoint from its assigned networks; setup keeps an existing manager and does not change its pool.
 - An account that is `root` or can run `sudo` **without a password prompt**. Setup runs `sudo -n` and never asks for a password.
 - If that account is not `root`, a writable `/dev/shm` (tmpfs). Setup stages there what it sends to `sudo`, such as the agent binary and the encryption key.
-- Over SSH, a working `ssh` on your laptop. Setup uses the `ssh` on your `PATH`, so your keys, SSH agent, jump hosts and host-key checks apply as usual. Setup gives SSH 30 seconds to connect and checks the connection every 15 seconds, allowing three missed replies. Setup never takes a password and never stores a key. If ssh refuses an unknown or changed host key, setup adds a hint to connect once with `ssh ops@192.168.50.5` to check and accept the key.
+- Over SSH, a working `ssh` on your laptop that **logs in with a key**. Setup uses the `ssh` on your `PATH`, so your keys, SSH agent, jump hosts and host-key checks apply as usual. Setup never stores a key. If ssh refuses an unknown or changed host key, setup adds a hint to connect once with `ssh ops@192.168.50.5` to check and accept the key. If the server refuses key login, or `sudo` asks for a password, setup names the section [Log in with a key, and sudo without a password](#log-in-with-a-key-and-sudo-without-a-password).
 - The repository checked out, so setup can read `network`, `protected` and the server's SSH destination (`servers`) from the manifest. Run it from the repository root.
+
+**On a Raspberry Pi**, the firmware starts the kernel with `cgroup_disable=memory`, so the kernel's memory cgroup is off. Docker then cannot enforce an app's `resources.memory`, and `kedgr doctor` (and setup's last step) warns `memory_limit`. Check on the server: `grep -w memory /sys/fs/cgroup/cgroup.controllers` prints the controllers line when memory is on and nothing when it is off. Keep a copy of `/boot/firmware/cmdline.txt`, append ` cgroup_enable=memory cgroup_memory=1` to its single line (it must stay one line), reboot, and check again. Checked on a Raspberry Pi 4 running Debian 13 (trixie), arm64:
+
+```bash
+f=/boot/firmware/cmdline.txt
+if [ -e "$f.bak" ] || sudo cp "$f" "$f.bak"; then
+  grep -qw cgroup_memory=1 "$f" || sudo sed -i '1 s/$/ cgroup_enable=memory cgroup_memory=1/' "$f"
+fi
+cat "$f"
+```
+
+The output must be a single line that contains both `cgroup_enable=memory` and `cgroup_memory=1`. Only then reboot with `sudo reboot` and run the `grep -w memory /sys/fs/cgroup/cgroup.controllers` check again.
+
+#### Log in with a key, and sudo without a password
+
+Check each requirement, and fix only what fails. The commands use the account `ops` on `192.168.50.5`; replace both with yours. Windows 10 and 11 include the OpenSSH client, so `ssh` and `ssh-keygen` work in PowerShell as they do in bash.
+
+**1. SSH key login.** Setup cannot type the server's password, so your laptop must log in with a key. Check it (the same line works in bash and PowerShell):
+
+```bash
+ssh -o BatchMode=yes ops@192.168.50.5 "echo key login ok"
+```
+
+- It prints `key login ok`: key login works. Go on to `sudo`.
+- It says `Permission denied (publickey,password)` or similar: the server does not know your key yet. Add it as below.
+- It says `Host key verification failed`: your laptop has not seen this server before. Connect once with `ssh ops@192.168.50.5`, check the fingerprint, accept it, log out and check again.
+
+If you have no key yet (no `id_ed25519.pub` in the `.ssh` folder of your home folder), make one. The same command works in bash and PowerShell:
+
+```bash
+ssh-keygen -t ed25519
+```
+
+The defaults are fine. If you give the key a passphrase, load it into your SSH agent with `ssh-add` before you run setup, because setup cannot type the passphrase either.
+
+Copy the public key to the server. It asks for the server password once; that is expected.
+
+In bash (Linux, macOS):
+
+```bash
+ssh-copy-id ops@192.168.50.5
+```
+
+In PowerShell (Windows), which has no `ssh-copy-id`:
+
+```powershell
+Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub" | ssh ops@192.168.50.5 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && tr -d '\r' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+If your key has another name, such as `id_rsa.pub`, use that name. PowerShell ends the line it pipes to `ssh` with CRLF; `tr -d '\r'` removes the CR so the server reads the key. Then run the check again.
+
+**2. `sudo` without a password.** Skip this when the account is `root`. Check it (the same line works in bash and PowerShell):
+
+```bash
+ssh -o BatchMode=yes ops@192.168.50.5 "sudo -n true && echo sudo ok"
+```
+
+- It prints `sudo ok`: `sudo` is ready for setup.
+- It says `sudo: a password is required`: allow the account to run `sudo` without one.
+
+This command does that. It works in bash and PowerShell, and asks for the `sudo` password one last time. Replace `ops` in the rule with your account:
+
+```bash
+ssh -t ops@192.168.50.5 "echo 'ops ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/010-ops-nopasswd >/dev/null && sudo chmod 440 /etc/sudoers.d/010-ops-nopasswd && sudo visudo -cf /etc/sudoers.d/010-ops-nopasswd"
+```
+
+It puts the rule in its own file under `/etc/sudoers.d`, so the main `sudoers` file stays as it was. `sudo` ignores a file there whose name contains a dot, so keep the name without one. `visudo -c` checks the file's syntax and prints `parsed OK`. The trade-off: anyone who can log in as that account is root without typing anything, so guard the key. Then run the check again.
 
 #### Look first with a dry run
 
@@ -190,27 +260,19 @@ You need:
 kedgr setup -e prod --host ops@192.168.50.5 --listen 192.168.50.5:7710 --dry-run
 ```
 
-`--dry-run` connects and reports the planned changes. It changes nothing on the server: no package, no service, no setting, no temporary file. Live setup checks release availability when it needs a download and checks whether the listen address is occupied when it needs that address, both before provisioning. A step that would change something reports `would_change`. The last line says how many steps would change.
+`--dry-run` connects and reports the planned changes. It changes nothing on the server: no package, no service, no setting, no temporary file. A step that would change something reports `would_change`. The last line says how many steps would change.
 
 To see the commands behind each step, add `--verbose`. Setup prints the commands it runs on standard error, each with its exit status, and in a dry run it also prints the commands a real run would send for each step that would change something, marked `not run: dry run`. The preview also lists the applicable release availability and listen address probes with that marker. The token and the encryption key never appear in that output.
 
 #### Run it
 
-Make the folder for the CLI configuration first, since setup writes the file into it:
-
 ```bash
-mkdir -p ~/.config/kedgr
-kedgr setup -e prod --host ops@192.168.50.5 --listen 192.168.50.5:7710 \
-  --config ~/.config/kedgr/config.json
+kedgr setup -e prod --host ops@192.168.50.5 --listen 192.168.50.5:7710
 ```
 
-On the server itself (for provisioning tools and images that already carry the binary) use `--local` instead of `--host`:
+Setup writes the CLI configuration for you and creates its folder when it is missing, so there is nothing to prepare on your laptop. To run setup on the server instead of over SSH, see [Run setup on the server itself](#run-setup-on-the-server-itself).
 
-```bash
-sudo kedgr setup -e prod --local --listen 192.168.50.5:7710
-```
-
-`--listen` is needed on the **first** run only. When setup picks the server from the manifest (no `--host`, no `--local`) and that entry has `address`, the agent listens on `<address>:7710` unless `--listen` says otherwise; `--host` and `--local` still need `--listen` on a first install. After that the server's own agent configuration has the address, and a run with a **different** `--listen` is refused (`the agent listens on …; setup does not move it`).
+`--listen` is needed on the **first** run only. After that the server's own agent configuration has the address, and a run with a **different** `--listen` is refused (`the agent listens on …; setup does not move it`). On a first install the agent listens on `--listen` if given, else the server's `kedgr_address`, else its `address`, on port `7710`. A first run can leave `--listen` out only when setup picks the server from the manifest's `servers` and that entry has `address` (see [Setup is safe to run again](#setup-is-safe-to-run-again)).
 
 The steps run in this order. Each one checks first and only acts when something is missing, and a failed step stops the run:
 
@@ -218,11 +280,12 @@ The steps run in this order. Each one checks first and only acts when something 
 | --- | --- |
 | `connect` | Connects over SSH, or locally, and finds out whether it is root or can `sudo`. |
 | `check` | Confirms Linux with systemd, a supported CPU and an assigned listen address, and checks the desired configuration for conflicts. Before provisioning, live setup also refuses an unusable binary source, an unavailable required release, an invalid supplied key or an occupied listen address. |
-| `docker` | Confirms Docker Engine is installed (version 25 or newer), enabled at boot and running. Installs it with Docker's official script when it is missing (unless `--no-install-docker`), and starts it when it is stopped. A Docker you did not install is never upgraded or reconfigured. |
+| `docker` | Confirms Docker Engine is installed (version 25 or newer), enabled at boot and running. Installs it with Docker's official script when it is missing (unless `--no-install-docker`), and starts it when it is stopped. A Docker you did not install is never upgraded or reconfigured. Before a server joins the cluster, `preflight` requires its Docker build to match the agent server's. |
 | `swarm` | Turns on Swarm with your private address as the advertise address, with the management port on that address only. A server that already is a manager keeps its Swarm. A worker in another Swarm stops the run. |
-| `network` | Creates the attachable overlay network for this hosted environment (`todo-prod` by default, or the name in the manifest), unless it exists. An existing network that is not an attachable overlay stops the run. Setup also checks the ingress and shared overlay subnets against the host's assigned network prefixes. |
+| `network` | Creates the encrypted attachable overlay network for this hosted environment (`todo-prod` by default, or the name in the manifest), unless it exists. Existing unencrypted networks are kept. An existing network that is not an attachable overlay stops the run. Setup also checks the ingress and shared overlay subnets against the host's assigned network prefixes. |
 | `user` | Creates the `kedgr` system user and adds it to the `docker` group. |
 | `binary` | Installs the Kedgr binary as `/usr/local/bin/kedgr` (see "Where the binary comes from"). |
+| `label` | When setup picks a server from the manifest's `servers`, sets `kedgr.server=<name>` on its Swarm node (refusing if the node already carries another name: `server at ADDRESS is named OTHER in the cluster; use that name`) and applies `servers.<name>.labels`. |
 | `key` | Prepares `/var/lib/kedgr/environments/todo/prod/state` and its encryption key at `/var/lib/kedgr/environments/todo/prod/key`. It also prepares `/var/lib/kedgr/cluster/state` and its independent key at `/var/lib/kedgr/cluster/key`. Setup preserves existing keys. |
 | `token` | Creates the first `admin` token. The agent keeps only its digest. |
 | `config` | Writes `/etc/kedgr/agent.json`. It sets the listen address, `docker_socket` (`/var/run/docker.sock`), the cluster paths, and the hosted environment's state directory, key file, `protected` setting, network and tokens. |
@@ -250,7 +313,7 @@ Every step ends with one status, shown as a glyph: `✓` for `ok` (nothing to ch
 ✓ service     installed, enabled and started kedgr.service
 ✓ cli_config  wrote prod at http://192.168.50.5:7710 to config.json (token in $KEDGR_TODO_PROD_TOKEN)
 – cli_token   no credential store on this machine: the token is shown below; set it in $KEDGR_TODO_PROD_TOKEN
-✓ verify      agent v0.1.0-me, 10 of 11 checks ok (not ok: cluster_alerts: no cluster alert channel: host problems alert nobody; run kedgr setup --cluster-alerts FILE)
+✓ verify      agent v0.1.0-me, 11 of 12 checks ok (not ok: cluster_alerts: no cluster alert channel: host problems alert nobody; run kedgr setup --cluster-alerts FILE)
 ✓ cli_key     saved a copy of the encryption key in /home/me/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key
 ```
 
@@ -265,13 +328,15 @@ admin token for todo/prod (shown once, store it now): <token>
 next steps:
   1. keep the copy of the encryption key that setup saved in /home/me/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key, and store another in a password manager or vault: without the key, the secrets of a lost server are gone
   2. store the admin token above, and set it in $KEDGR_TODO_PROD_TOKEN when you run kedgr
-  3. set the secrets the manifest names: kedgr secret set NAME -e prod --config /home/me/.config/kedgr/config.json
-  4. apply the managed ingress: kedgr ingress apply -e prod --config /home/me/.config/kedgr/config.json
-  5. deploy every app in depends_on order, with --version APP=REF for each image app: kedgr deploy -e prod --config /home/me/.config/kedgr/config.json --version APP=REF (or one app: kedgr deploy APP -e prod --config /home/me/.config/kedgr/config.json --version REF)
+  3. set the secrets the manifest names: kedgr secret set NAME -e prod
+  4. apply the managed ingress: kedgr ingress apply -e prod
+  5. deploy every app in depends_on order, with --version APP=REF for each image app: kedgr deploy -e prod --version APP=REF (or one app: kedgr deploy APP -e prod --version REF)
   6. host problems alert nobody yet: run setup again with --cluster-alerts FILE
 ```
 
-This sample is a non-terminal run with no credential store, so the token comes **after** the step lines. When the store confirms the save, setup prints the token only if you pass `--show-token`. An unconfirmed save may still finish later, so setup shows the token to avoid losing it. Setup prints the next steps only after a successful run that is not a dry run. The ingress item appears only when the manifest declares managed ingress. The next steps name `--config` only when you gave it to setup. Without it, the commands find the CLI configuration on their own. The post-setup secret, ingress and deploy commands name `--project` only when setup ran without a manifest. With one, each of those commands reads the project from `kedgr.yml` in the directory you run it from, or in `--manifest-dir`. A `--local` key-copy handoff still names `--project` even when a manifest supplied the project. Relative `--manifest-dir` and `--config` resolve from the directory where you ran setup, so return there before the other commands. When the key copy could not be saved, `cli_key` says `not saved` with the reason and the first next step says what to do instead. The exit code stays 0. (The sample above is from a run on a test server, shortened where its details differ.)
+This sample is a non-terminal run with no credential store, so the token comes **after** the step lines. When the store confirms the save, setup prints the token only if you pass `--show-token`. An unconfirmed save may still finish later, so setup shows the token to avoid losing it. Setup prints the next steps only after a successful run that is not a dry run. The ingress item appears only when the manifest declares managed ingress. The ingress step can also come after the deploys. A deploy with hostnames before that step warns that they are unpublished. `ingress apply` publishes them. (The sample above is from a run on a test server, shortened where its details differ.)
+
+> **Good to know.** The next steps are written for the run you made. They name `--config` only when you gave it to setup; without it, the commands find the CLI configuration on their own. The secret, ingress and deploy commands name `--project` only when setup ran without a manifest. With one, each of those commands reads the project from `kedgr.yml` in the directory you run it from, or in `--manifest-dir`. Relative `--manifest-dir` and `--config` resolve from the directory where you ran setup, so return there before the other commands.
 
 After a successful text-mode setup with a loaded manifest, terminal input and an available admin token, setup runs the secrets guide after the summary and any token, before printing next steps. It generates declared secrets and asks for the remaining values without echoing them; Enter skips a value. When the guide finishes, next steps name any secrets still missing. If it cannot finish, setup keeps the manual secret commands. A pipe or `--json` skips the guide and prints those commands. A dry run also skips the guide. The guide does not change the setup exit status.
 
@@ -281,16 +346,59 @@ A **second run** keeps the existing token and shows no new token. With a stored 
 ✓ binary      this CLI (v0.1.0-me) is installed
 ✓ token       the tokens of /etc/kedgr/agent.json are kept
 ✓ cli_token   the admin token is in the Secret Service
-✓ verify      agent v0.1.0-me, 10 of 11 checks ok (not ok: cluster_alerts: no cluster alert channel: host problems alert nobody; run kedgr setup --cluster-alerts FILE)
+✓ verify      agent v0.1.0-me, 11 of 12 checks ok (not ok: cluster_alerts: no cluster alert channel: host problems alert nobody; run kedgr setup --cluster-alerts FILE)
 ✓ cli_key     the copy of the encryption key is in /home/me/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key
 ```
 
-If you want a machine-readable result, add `--json`. It prints one object and nothing else. An unstored token is in it as `"token"`, and the next steps as `"next_steps"`. A confirmed save adds `"token_stored": true` and omits `token` unless `--show-token` was given. `key_copy` is the path of the key copy on this machine. It is absent when none was saved:
+When the manifest declares a cluster of several servers (one entry sets `agent: true`) and you pass none of `--server`, `--host` and `--local`, `kedgr setup` runs the agent's server first and then the remaining servers in name order, stopping with exit 1 on the first failed server. Each server's name is printed as a heading line with its steps indented under it:
+
+<!-- kedgr-output: setup-servers.golden -->
+```text
+pg
+  ✓ connect     ops@192.168.50.5
+  ✓ check       linux amd64, systemd, 192.168.50.5 assigned
+  ✓ docker      Docker 29.9.3, running, enabled
+  ✓ swarm       manager
+  ✓ network     todo-prod (attachable overlay)
+  ✓ user        kedgr, in the docker group
+  ✓ binary      this CLI (v0.0.1-test) is installed
+  ✓ label       kedgr.server=pg tier=db
+  ✓ key         the key and the state directory are in place
+  ✓ token       the tokens of /etc/kedgr/agent.json are kept
+  ✓ config      updated /etc/kedgr/agent.json (listen 192.168.50.5:7710, 1 environment)
+  ✓ service     restarted kedgr.service (configuration changed)
+  ✓ cli_config  wrote prod at http://192.168.50.5:7710 to config.json (token in $KEDGR_TODO_PROD_TOKEN)
+  ✓ cli_token   the admin token is in $KEDGR_TODO_PROD_TOKEN
+  ✓ verify      agent v0.0.1-test, 1 of 1 checks ok
+  – cli_key     not saved: this machine has no home folder; run setup again once that is fixed
+api1
+  ✓ connect     ops@192.168.50.6
+  ✓ check       linux amd64, systemd, 192.168.50.6 assigned
+  ✓ docker      Docker 29.9.3, running, enabled
+  ✓ user        kedgr, in the docker group
+  ✓ binary      this CLI (v0.0.1-test) is installed
+  ✓ cluster     pg is a manager running the agent of todo/prod
+  ✓ preflight   192.168.50.5:2377 and 192.168.50.5:7946 reachable; MTU OK
+  ✓ placement   every app with data names its server
+  ✓ swarm       worker in this cluster
+  ✓ network     todo-prod carries traffic to pg (encrypted)
+  ✓ label       kedgr.server=api1
+  ✓ rotate      no join token was used
+  ✓ node        kedgr-node is current
+  ✓ verify      the agent sees api1: ready, active, node current
+setup of todo/prod on pg, api1: done
+
+next steps:
+  1. setup saved no copy of the encryption key (cli_key above says why): fix that, then run the same kedgr setup command again, from this same directory and with the same environment
+  2. set the secrets the manifest names: kedgr secret set NAME -e prod --manifest-dir <dir>
+  3. deploy every app in depends_on order, with --version APP=REF for each image app: kedgr deploy -e prod --manifest-dir <dir> --version APP=REF (or one app: kedgr deploy APP -e prod --manifest-dir <dir> --version REF)
+  4. host problems alert nobody yet: run setup again with --cluster-alerts FILE
+```
+
+If you want a machine-readable result, add `--json`. It prints one JSON object per line (JSON Lines), one for each server setup runs, with `"server"` naming the server when setup picked it from the manifest. With one server, the output is one line. An unstored token is in the agent server's object as `"token"`, and the next steps as `"next_steps"`. A confirmed save adds `"token_stored": true` and omits `token` unless `--show-token` was given. `key_copy` is the path of the key copy on this machine. It is absent when none was saved:
 
 ```json
-{"project": "todo", "environment": "prod", "target": "ops@192.168.50.5", "dry_run": false, "ok": true,
- "steps": [{"step": "docker", "status": "ok", "detail": "Docker 29.9.3, running, enabled"}],
- "token": "<token>", "key_copy": "/home/me/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key", "next_steps": ["..."]}
+{"project":"todo","environment":"prod","server":"pg","target":"ops@192.168.50.5","dry_run":false,"ok":true,"steps":[{"step":"docker","status":"ok","detail":"Docker 29.9.3, running, enabled"}],"token":"<token>","key_copy":"/home/me/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key","next_steps":["..."]}
 ```
 
 Exit codes: `0` all steps fine, `1` a step failed (the output names it) or the manifest could not be loaded (before setup starts), `2` the command line is wrong (usage is printed). If a later step fails after the configuration holding the token went live, setup prints the token if the save was not confirmed or `--show-token` was given. If activation is interrupted while installing or rolling back the configuration and setup cannot tell which configuration remains, the failed run also shows the token in case the server kept it. The token is not saved or treated as live in that case. A key copy that could not be saved does not change the exit code.
@@ -313,11 +421,42 @@ Every signed release publishes, next to the five `kedgr-<os>-<arch>` files:
 - `checksums.txt.sig`, a signature over the line `kedgr release <version>` followed by `checksums.txt`. The release workflow makes it with the project's release key. Setup checks it for you when it downloads the agent.
 - A build provenance attestation for each binary. It ties the file's digest to this repository, the release workflow and the tag. To check a file you downloaded yourself, use the GitHub CLI. For example, `gh attestation verify kedgr-linux-amd64 --repo fredimachado/kedgr` checks that the attestation for that file came from a workflow of this repository. Add `--signer-workflow fredimachado/kedgr/.github/workflows/release.yml` and `--source-ref refs/tags/<version>` to require the release workflow and the tag you expect.
 
-Releases published before signing began have no `checksums.txt.sig` and no attestation. A CLI of one of those versions still downloads its own release and checks only `checksums.txt`. A newer CLI downloads only its own version, which is signed. To install an unsigned release with a newer CLI, download and check the file yourself and pass it with `--binary`.
+Releases published before signing began have no `checksums.txt.sig` and no attestation. A CLI of one of those versions still downloads its own release and checks only `checksums.txt`. When setup downloads a release, it downloads only the CLI's own version, which is signed. To install an unsigned release with a newer CLI, download and check the file yourself and pass it with `--binary`.
+
+#### Updating the CLI
+
+Run `kedgr update` on the machine where you use the CLI. It needs no agent, manifest or token. It finds the latest stable release and, when it is newer than this CLI:
+
+1. Fetches `checksums.txt` and `checksums.txt.sig` and checks the signature for that release with the release keys built into this CLI.
+2. Downloads the file for this CLI's platform and checks its SHA-256 against the signed checksum.
+3. Runs the new file with `version --json` to check that it reports the expected version and a release build.
+4. Swaps the checked file into place, keeping the previous binary beside it.
+
+For example, updating a CLI installed at `/home/me/bin/kedgr` prints:
+
+```text
+updated kedgr v2.1.0 to v2.2.0
+the previous binary is at /home/me/bin/kedgr.old
+agents keep their version: run kedgr setup to upgrade one
+```
+
+If this CLI is already the latest release, or is newer than it, nothing is installed. An agent keeps its version: use the newer CLI to run `kedgr setup` again to upgrade an agent.
+
+- `--check` reports whether a release is available and changes no file. It also verifies the release's signed checksums and checks that it has a file for this platform, without downloading the binary. For example, `kedgr update --check` can print `kedgr v2.2.0 is available; this CLI is v2.1.0`.
+- `--version VERSION` chooses that release instead of the latest. Give the full version with its leading `v`, such as `v2.1.0`. It can choose an older release or a prerelease. If that exact version is already installed, nothing changes.
+- `--json` prints one indented object on stdout. On success it has `ok: true`, `status` (`updated`, `current`, `newer` or `available`), `current` and `version`. An update also includes `path` and `previous`. On failure it has `ok: false` and `error`; the message is also printed on stderr. Usage errors exit `2` with the message on stderr and nothing on stdout, so they print no JSON object.
+
+The usage line is `usage: kedgr update [--check] [--version VERSION] [--json]`. A missing `--version` value, a positional argument or `--` prints that line and exits `2`. An undeclared flag, such as `--nope`, prints `unknown flag --nope` and exits `2`. An invalid version prints `--version must be a release version such as v2.1.0` and exits `2`. A successful update, check or run with nothing to do exits `0`; a refusal or failure exits `1`.
+
+The command refuses a development build and a Linux machine where a Kedgr agent is installed, or where it cannot check for one. `kedgr setup` upgrades an agent. It also refuses a release without a signature or one signed by a key this CLI does not know. If a signing key has changed, update first to an earlier signed release that this CLI can verify with `--version`, or verify and install the release by hand. If the binary's folder is not writable, the update fails and tells you to use the rights needed to change that folder. It does not ask for elevated rights or run `sudo` itself.
+
+With `KEDGR_RELEASE_URL` set, the mirror has no latest release: `--version` is required, even with `--check`. The download base accepts `https`, or `http` on a loopback or private address, as setup does.
+
+The previous binary stays beside the new one as `kedgr.old`, or `kedgr.exe.old` on Windows. Each successful update replaces this one previous copy. To go back, stop any running Kedgr CLI processes, move the current binary aside and rename the previous file to `kedgr` or `kedgr.exe`. On Windows, an interruption between the two renames can leave the current binary missing; rename `kedgr.exe.old` back in that case too.
 
 #### The `verify` step
 
-`verify` asks the new agent for its `doctor`. It sends the request **from your machine**, with the token this run made, or else the token in the variable the CLI configuration names (`KEDGR_TODO_PROD_TOKEN`), or the token saved for that entry in the credential store. If your machine cannot reach the private address, setup says so and runs a Kedgr probe **on the server**, passing the token on standard input. With no token, it uses the same probe to wait up to five seconds for `/healthz` and tells you to run `kedgr doctor` yourself. Both checks work without `curl` or `wget`. A critical check that fails also fails the step.
+`verify` asks the new agent for its `doctor`. It sends the request **from your machine**, with the token this run made, or else the token in the variable the CLI configuration names (`KEDGR_TODO_PROD_TOKEN`), or the token saved for that entry in the credential store. If your machine cannot reach the private address, setup says so and runs a Kedgr probe **on the server**, passing the framed token on standard input. With no token, it uses the same probe to wait up to five seconds for `/healthz` and tells you to run `kedgr doctor` yourself. Both checks work without `curl` or `wget`. On the agent's server, any critical check of the agent's own server fails the step and makes setup exit `1`; the cluster-wide `servers` check is reported as a note there so setting up or upgrading the agent's server first can succeed while other servers are not yet joined, registered, or upgraded. An agent-only run (`--server <agent>`) therefore verifies only the agent's server. In a full manifest run (or a worker run with `--server <worker>`), each declared worker's `verify` step then queries `GET servers` and fails setup with exit `1` unless the agent sees that worker as `ready` in Swarm with `kedgr node` at `current`.
 
 #### Save three things
 
@@ -331,9 +470,9 @@ Releases published before signing began have no `checksums.txt.sig` and no attes
 
 2. **The encryption key.** It lives on the server at `/var/lib/kedgr/environments/todo/prod/key` (32 bytes). It seals every secret in the agent's state. The agent never uploads it. If the server dies and you do not have it, the secrets are gone.
 
-   After a successful remote setup (`--host`), setup saves a copy as `~/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key`. On Windows that is `%USERPROFILE%\.kedgr\keys\`. Only your account can use the folder and the file. The last part of the name before `.key` is the key's ID. `kedgr key rotate` and `state-restore` name keys by that ID. Setup never replaces a copy. After a key rotation, the next setup run saves the new key beside the old one. Keep each copy as long as you keep a state snapshot made with that key. The copy is on one machine. Store another in a password manager or your provisioning tool's vault.
+   After a successful remote setup (`--host`), setup saves a copy as `~/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key`. On Windows that is `%USERPROFILE%\.kedgr\keys\`. Only your account can use the folder and the file. The last part of the name before `.key` is the key's ID. `kedgr key rotate` and `state-restore` name keys by that ID. Setup never replaces a copy. After a key rotation, the next setup run saves the new key beside the old one. Keep each copy as long as you keep a state snapshot made with that key. The copy is on one machine. Store another in a password manager or your provisioning tool's vault; [Copy the key to a Bitwarden vault](#copy-the-key-to-a-bitwarden-vault) does it for Bitwarden and Vaultwarden.
 
-   With `--local`, setup saves none. It tells you to run setup for that same project and environment over SSH from your own machine, with `--project` and the same build that is installed on the server: the same released version of the CLI, or the same custom Linux binary given with `--binary`. First resolve any interrupted key rotation on that server. If you are not sure about the build or the rotation, check before you copy.
+   With `--local`, setup saves none, and its first next step says how to save one from your own machine (see [Run setup on the server itself](#run-setup-on-the-server-itself)).
 
    If `cli_key` says `not saved`, do what the first next step says: fix the reason, then run the same `kedgr setup` command again, from this same directory and with the same environment; leave out `--new-token` if that run used it, because this run already added that admin token. If it says a folder is not private, look at it first with `ls -ld ~/.kedgr ~/.kedgr/keys` (Windows: `icacls`). Only when it is a real directory that you own, and not a link, make it private on POSIX with `chmod 700 <that directory>`, or move that owned folder aside and let setup create a new one. On macOS an extra access entry shows as `+` in `ls -le`.
 
@@ -341,7 +480,7 @@ Releases published before signing began have no `checksums.txt.sig` and no attes
 
    If the copy leaks, or someone who had it leaves, replace the key with [`kedgr key rotate`](#rotate-the-encryption-key).
 
-3. **The CLI configuration file.** The `cli_config` step writes it for you, to the file `--config` names or else to the default file (see [How to read the commands](#how-to-read-the-commands)). It maps each environment to an agent address and **the name of the environment variable that holds the token**. It never contains a token:
+3. **The CLI configuration file.** The `cli_config` step writes it for you and creates its folder when it is missing. It writes the file `--config` names, or else the file `KEDGR_CONFIG` names, or else the default file (see [How to read the commands](#how-to-read-the-commands)). It maps each environment to an agent address and **the name of the environment variable that holds the token**. It never contains a token:
 
    ```json
    {
@@ -368,13 +507,124 @@ chmod 600 ~/todo.prod.key.20261122T153012Z
 
 Keep the file in a password manager or your provisioning tool's vault as well.
 
+#### Copy the key to a Bitwarden vault
+
+Get the scripts from the tag for your Kedgr release in [`scripts/vault/`](../scripts/vault/).
+
+These requirements cover every command of the scripts, including the `secret` commands in [Keep secrets in a Bitwarden vault](#keep-secrets-in-a-bitwarden-vault).
+
+- Log in with the Bitwarden CLI (`bw`), unlock your vault, and set `BW_SESSION`.
+- Use PowerShell 7.4 or later, or use sh with `jq` 1.6 or later. For `secret new`, the sh script also needs `base64`: it hands the value to `jq` as base64, because `jq` 1.6 corrupts multi-byte characters in long raw input.
+- The `secret` commands also need the Kedgr CLI, `kedgr`, on `PATH`.
+- With Vaultwarden, use `bw` 2026.8.0. Versions 2026.9.0 and later fail with `KeyIdBackfillError` against servers that lack the user key ID endpoint. See [Vaultwarden issue #7750](https://github.com/dani-garcia/vaultwarden/issues/7750).
+- On bitwarden.com, attachments need Premium or membership in a paid organization. See [Bitwarden file attachments](https://bitwarden.com/help/attachments/).
+
+On Windows, run `pwsh -File .\kedgr-vault.ps1 keys`. If Windows blocks the downloaded script, read it and then run `Unblock-File .\kedgr-vault.ps1` before running it. On Linux or macOS, run `sh kedgr-vault.sh keys`.
+
+`keys` reads the copies setup saved in `~/.kedgr/keys`, or in `%USERPROFILE%\.kedgr\keys` on Windows. Use these options to select keys or choose where new notes go.
+
+| Option | What it does |
+|---|---|
+| `--project PROJECT` | Copy keys for this project only. Use 1 to 63 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit. |
+| `-e ENV` | Copy keys for this environment only. Use 1 to 63 lowercase ASCII letters, digits or hyphens, starting with a letter or digit. |
+| `--folder NAME` | Put new notes in this folder. |
+| `--no-folder` | Put new notes in no folder. Use this option on its own in place of `--folder NAME`. |
+
+`-h`, `--help` and `help` print the usage and exit 0.
+
+```text
+usage: kedgr-vault keys [--project PROJECT] [-e ENV] [--folder NAME | --no-folder]
+     kedgr-vault secret new NAME -e ENV [--paste | [--format hex|alnum] [--bytes N]] [--registry HOST] [--replace] [--folder NAME | --no-folder]
+     kedgr-vault secret from-vault NAME -e ENV [--registry HOST]
+```
+
+| Part | Vault layout |
+|---|---|
+| Folder | The default is `Kedgr`. Use `--folder NAME` to choose another or `--no-folder` to leave a new note outside any folder. The script looks up the folder by exact name only when it needs to create a note and creates the folder if it is missing. An existing note stays where it is. |
+| Key note | A personal Secure Note named `kedgr <project>/<env> key`, owned by your account. New notes have master password reprompt on. |
+| Key note text | `Encryption key copies for the Kedgr environment <project>/<env>. Each attachment is one key; the part of its name before .key is the key ID. Keep every attachment: backups and state snapshots need the key they were made with. To rebuild a server, download the attachment and pass it to kedgr setup with --key-file.` |
+| Attachments | One attachment per key file, with the same name as the file. |
+| Secrets note | A personal Secure Note named `kedgr <project>/<env> secrets`, owned by your account, made by `secret new`. New notes have master password reprompt on. Each secret is one hidden custom field, named after the Kedgr secret. |
+| Secrets note text | `Copies of the secrets of the Kedgr environment <project>/<env>, one hidden field per secret, named after the Kedgr secret. Change a value here first, then store it in Kedgr.` |
+
+The script downloads each attachment and checks it against your local file. It prints per-file results in ordinal order by file name. A run error goes to stderr and can stop the script before it prints a line for every selected file.
+
+```text
+FILE: saved
+FILE: already saved
+FILE: not saved: REASON
+```
+
+Exit `0` means every selected key was saved or verified. Exit `1` means a key or the run failed. Exit `2` means a usage error, such as an unknown argument, a repeated flag or a missing value. For a usage error, the script prints `kedgr-vault: MSG` and then the usage line to stderr.
+
+These run errors go to stderr and return exit `1`.
+
+```text
+kedgr-vault: no home folder
+kedgr-vault: bw is not on PATH: install the Bitwarden CLI
+kedgr-vault: jq is not on PATH: the sh script needs jq
+kedgr-vault: bw is not logged in: log in and unlock with bw, set BW_SESSION, then run this again
+kedgr-vault: the vault is locked: unlock it with bw, set BW_SESSION, then run this again
+kedgr-vault: bw failed with KeyIdBackfillError: this bw calls an endpoint that Vaultwarden does not serve yet (dani-garcia/vaultwarden#7750).
+kedgr-vault: use bw 2026.8.0 with Vaultwarden until it does.
+kedgr-vault: bw could not STEP (exit N)
+kedgr-vault: bw could not STEP (unexpected output)
+kedgr-vault: no key copies to save in DIR
+kedgr-vault: could not make a private temporary folder
+kedgr-vault: could not remove the private temporary folder DIR: delete it by hand
+```
+
+For a status or sync error, `STEP` is `report its status` or `sync the vault`. The temporary folder removal error returns exit `1` even when every key was saved.
+
+These errors appear on the line for the affected key.
+
+```text
+FILE: not saved: not 32 bytes
+FILE: not saved: the vault has N items named "kedgr P/E key"
+FILE: not saved: the vault item "kedgr P/E key" is not a personal Secure Note
+FILE: not saved: the vault item "kedgr P/E key" is archived: unarchive it, then run this again
+FILE: not saved: the vault has N folders named "FOLDER"
+FILE: not saved: the note has N attachments named FILE
+FILE: not saved: the vault's copy differs from this file: delete that attachment in the vault, then run this again
+FILE: not saved: could not compare the vault's copy with this file
+FILE: not saved: the vault needs Premium or an organization for attachments
+FILE: not saved: bw could not STEP (exit N)
+FILE: not saved: bw could not STEP (unexpected output)
+FILE: not saved: bw could not STEP (bw.cmd cannot pass an argument safely: use the standalone bw.exe)
+```
+
+Here `P` and `E` are the project and environment. For a Bitwarden CLI error on a key, `STEP` is `list items`, `list folders`, `encode the request`, `create the folder`, `create the note`, `attach the file` or `download the vault's copy`. In an `exit N` message, `N` is the Bitwarden CLI exit code.
+
+On Windows the npm `bw` runs through a `bw.cmd` shim, so use the standalone `bw.exe` for arguments the script refuses to pass to the shim because they contain `%`, `&`, `|`, `<`, `>`, `^`, `!` or `"`, such as a key folder path with `&`.
+
+The script never replaces, edits or deletes anything in the vault. If it says the vault's copy differs, delete that attachment in the vault yourself, then run the script again.
+
+If `bw could not download the vault's copy` keeps coming back for one key while the others download, open that note in the web vault and download the attachment there. If that fails too, the upload was cut short. Delete that attachment, then run the script again to upload the key from your local copy.
+
+On the first run, the script saves the key.
+
+<!-- kedgr-vault-output: keys-first-run -->
+```text
+kedgr.todo.prod.91c0aa11bb22cc33.key: saved
+```
+
+After a rotation, the script saves the new key and verifies the old copy.
+
+<!-- kedgr-vault-output: keys-after-rotation -->
+```text
+kedgr.todo.prod.3f2a9c01e4b7d210.key: saved
+kedgr.todo.prod.91c0aa11bb22cc33.key: already saved
+```
+
 #### Setup is safe to run again
 
 A second run against a working install repairs what is missing. It preserves the existing encryption key, tokens, and data. Any key copy on your machine stays in place, and apps keep running. Run one `kedgr setup` at a time against a server: two runs that add different environments can read the same `agent.json` and lose one entry. (A setup lock is planned: #53.)
 
-Running it with a **newer CLI**, or with `--binary`, **upgrades the agent**. An older release CLI refuses to replace a newer agent. Upgrade the CLI or pass `--binary` to install another build. Only the agent restarts. Apps keep running. Setup uses a retained Kedgr probe on the server to wait for the agent to answer. It allows one minute per hosted environment in the new configuration, plus 30 seconds per start. An agent hosting one environment gets 90 seconds and an agent hosting two gets 150 seconds. A failed or inactive service ends the wait early.
+Running it with a **newer CLI**, or with `--binary`, **upgrades the agent**. An older release CLI refuses to replace a newer agent. Upgrade the CLI with `kedgr update` or pass `--binary` to install another build. Only the agent restarts. Apps keep running.
 
-During an upgrade from the previous release to the next, either CLI can use `kedgr ps` and preview a deploy against either agent with a manifest both releases support. If `min_version` requires a newer release, upgrade the CLI or run `kedgr setup` with the newer CLI to upgrade the agent, as indicated by the refusal. `kedgr doctor` advises upgrading whichever side is older.
+> **Good to know.** Setup waits for the restarted agent to answer: one minute per hosted environment in the new configuration, plus 30 seconds per start. That is 90 seconds for one environment and 150 seconds for two. A failed or inactive service ends the wait early.
+
+During an upgrade from the previous release to the next, either CLI can use `kedgr ps` and preview a deploy against either agent with a manifest both releases support. If `min_version` requires a newer release, run `kedgr update` to upgrade the CLI, or run `kedgr setup` with the newer CLI to upgrade the agent, as indicated by the refusal. `kedgr doctor` advises upgrading whichever side is older.
 
 Before swapping the binary on an upgrade, setup stops the agent and saves its cluster and hosted databases, including their WAL files. Setup keeps one generation of the previous binary, configuration, and saved state. **If the new agent does not answer, setup restores the saved state and previous files** before restarting the previous agent. The error includes the agent's last log lines when available. If state restoration fails, the service stays stopped. On a first install setup stops the service and leaves it stopped. If the SSH connection is lost after the swap, setup reports the connection failure and leaves recovery to the server. A transient server-side timer checks the agent and performs the same recovery if it does not answer. Setup and the timer coordinate their recovery on the server, so setup can report the timer’s result if it finishes first. The timer does not survive a reboot.
 
@@ -387,20 +637,35 @@ servers:
     address: 192.168.50.5
 ```
 
-From the project directory, with one server, run `kedgr setup -e prod` to repair or upgrade the agent on it. On a first install the agent listens on `<address>:7710` unless `--listen` says otherwise. With several servers, `--server pg` picks one. `--host` still sets up any destination (and then needs `--listen` on a first install). The SSH destination can also be an alias from your SSH config. A later run refuses when the agent listens on another address than the manifest's.
+From the project directory, with one server, run `kedgr setup -e prod` to set up, repair or upgrade the agent on it. With a cluster of several servers (where exactly one sets `agent: true` and every entry sets `address`), `kedgr setup -e prod` sets up the agent's server first and then joins and sets up the remaining servers in name order. On a first install the agent listens on `--listen` if given, else the server's `kedgr_address`, else its `address`, on port `7710`. In a cluster of several servers, `--server NAME` sets up one server of the cluster (the agent's server or a worker/extra manager). `--host` matching exactly one listed server's `ssh` uses that server's name and address defaults, just like `--server`. Matching is byte for byte, without alias, DNS or user normalization. If several entries have that `ssh`, setup refuses and asks for `--server`. An unmatched `--host` sets up any destination and needs `--listen` on a first install. The SSH destination can also be an alias from your SSH config. A later run refuses when the agent listens on another address than the manifest's.
 
 The overlay merges `servers` by name. Define the entries in the overlay when each environment uses different servers. If the base manifest has a shared entry, the overlay can change its `ssh` value or remove the entry with `pg: null` under `servers`. `kedgr apply` and deploys store it with the environment settings; `apply` shows a change as `servers: + pg` or `servers: ~ pg`.
+
+#### Run setup on the server itself
+
+This is for provisioning tools and for images that already carry the binary, where setup runs on the server and not over SSH from your machine. If your machine can reach the server over SSH, use `--host` as in [Run it](#run-it) and skip this section.
+
+```bash
+sudo kedgr setup -e prod --project todo --protected --local --listen 192.168.50.5:7710
+```
+
+`--local` takes the place of `--host` and runs the same steps on the machine the command runs on, which must run Linux. A server usually has no copy of the manifest, so the flags say what the manifest would: `--project`, `--protected` for a protected environment, and `--network` when the manifest names one.
+
+What you give up:
+
+- **No key copy on your machine from this run.** `cli_key` is skipped. If you have no copy yet, setup's first next step tells you how to save one from your own machine, with a setup run over SSH. It asks you to run that from the directory of the manifest when this run read one, or else to give the same `--network` and `--protected` settings as this run. Follow it as printed: it also names the build to use and what to check first.
+- **The CLI configuration and the admin token are on the server.** `cli_config` writes the configuration for the account that ran setup there. `cli_token` saves the admin token in that account's credential store, or shows it when there is no store or the save cannot be confirmed. Keep a shown token privately. Your own machine needs the token too, to add the environment as in [Another laptop](#another-laptop), so add `--show-token` to the first `--local` run: it prints the token even when the store saved it. Setup prints only a token that the same run creates; if that run is over, `--new-token --show-token` creates and prints another admin token.
 
 #### The other setup options
 
 | Option | Meaning |
 | --- | --- |
 | `-e <env>` | The environment to set up or remove. |
-| `--host <user>@<server>` | Set up a remote server over SSH, at a destination the manifest does not need to name. |
-| `--server <name>` | Set up the server of that name from the manifest's `servers`. |
-| `--local` | Set up the server the command runs on. Use at most one of `--host`, `--server` and `--local`. |
-| `--listen <address>:<port>` | The private address the agent's API listens on. Required on the first run unless setup picks the server from the manifest and that entry has `address` (`--host` and `--local` still need it). A later run keeps the agent's own address, and a different one is refused. It must be one specific address of the server, not `0.0.0.0` or `::`. |
-| `--config <file>` | The CLI configuration file to update. Without it, `cli_config` uses `KEDGR_CONFIG`, or else the default file. |
+| `--host <user>@<server>` | Set up a remote server over SSH. An exact match to one listed server's `ssh` uses that server's name and address defaults. |
+| `--server <name>` | Set up one server of that name from the manifest's `servers` (the agent's server, or a worker/extra manager in a cluster). |
+| `--local` | Set up the server the command runs on (see [Run setup on the server itself](#run-setup-on-the-server-itself)). Use at most one of `--host`, `--server` and `--local`. |
+| `--listen <address>:<port>` | The private address the agent's API listens on. Required on the first run unless setup picks the server from the manifest and that entry has `address` (an unmatched `--host` and `--local` still need it). A later run keeps the agent's own address, and a different one is refused. It must be one specific address of the server, not `0.0.0.0` or `::`. |
+| `--config <file>` | The CLI configuration file to update. Without it, `cli_config` uses `KEDGR_CONFIG`, or else the default file. Setup creates the file and its folder when they are missing. |
 | `--manifest-dir <dir>` | Read from this directory. By default, look for the base manifest in the current directory, then in its `.kedgr` subdirectory. |
 | `--project <name>` | The project, required when the directory has no manifest. |
 | `--network <name>` | The shared network, when the directory has no manifest. |
@@ -409,6 +674,7 @@ The overlay merges `servers` by name. Define the entries in the overlay when eac
 | `--cluster-alerts FILE\|none` | Replace the server's alert destinations from YAML, or clear them with `none`. Omitting the flag keeps the saved settings. |
 | `--cluster-secret NAME` | Write one server alert credential on an installed agent. This maintenance command uses the setup host selector and briefly stops and starts `kedgr.service`. |
 | `--remove` | Remove one hosted environment after destroying its applied apps. The server must still host another environment. |
+| `--leave` | Drain and remove a non-agent server from the cluster. Select it with `--server NAME` or a `--host` matching exactly one listed server's `ssh`. Unmatched hosts and the agent's own server are refused; multiple SSH matches require `--server`. |
 | `--purge` | Delete the removed environment's state instead of archiving it. Requires `--remove`. |
 | `--dry-run` | Check and report what would change, without changing anything. |
 | `--json` | Report as JSON. |
@@ -465,7 +731,7 @@ kedgr setup -e prod --project shop --host ops@192.168.50.5
 kedgr setup -e prod --host ops@192.168.50.5
 ```
 
-`--listen` is only needed on the first run for that server. When setup picks the server from the manifest and that entry has `address`, it defaults to `<address>:7710`; `--host` and `--local` still need `--listen`. Later runs keep the agent's address.
+`--listen` is only needed on the first run for that server. When setup picks the server from the manifest and that entry has `address`, it defaults to the server's `kedgr_address` when set, else its `address`, on port `7710`; an unmatched `--host` and `--local` still need `--listen`. Later runs keep the agent's address.
 
 **Network.** With a manifest, the network comes from it when set, otherwise from the environment's default `<project>-<environment>`. Without a manifest, `--network` is optional and defaults the same way. Two hosted environments cannot share one network name. The todo example leaves `network` unset, so `todo/dev` uses `todo-dev` and `todo/prod` uses `todo-prod`. A Compose app joins that network with `name: ${KEDGR_NETWORK}`; Kedgr writes the value into the Compose project's `.env`. To add another environment such as `stage` on the same agent:
 
@@ -485,7 +751,7 @@ kedgr setup --remove --project todo -e prod --host ops@192.168.50.5 --dry-run
 kedgr setup --remove --project todo -e prod --host ops@192.168.50.5
 ```
 
-Use `--config` consistently if you keep your CLI configuration in a separate file. The usual manifest and destination options also work with removal. The server's `agent.json` supplies the actual state path, key path and network. Setup refuses removal of the last hosted environment.
+Use `--config` consistently if you keep your CLI configuration in a separate file. The usual manifest and destination options also work with removal. The server's `agent.json` supplies the actual state path, key path and network. Setup refuses removal of the last hosted environment, and of a copy that moved to another server: `kedgr migrate --cleanup` removes that one, and retires the agent when it was the last environment. It also removes the stopped copy a given-up move left on the new server.
 
 Setup removes the selected entry from `agent.json` and briefly restarts the shared agent. If the restart fails, setup invokes the activation guard to restore the previous configuration and stops before cleanup. After confirmation, setup archives the state to `<state_dir>.removed-<UTC timestamp>` and prints the exact path. It removes the server key and its rotation files. Keep the matching saved key if you may need to recover encrypted values from the archive. Use `--purge` to delete this removal's state. Previous archives and saved key copies on your machine survive either choice.
 
@@ -499,7 +765,7 @@ To delete an OS-stored token too, run `kedgr context remove --project todo -e pr
 
 #### Alerts about the server
 
-One monitor per agent checks the server's disk, memory, Docker storage, public ports and reboot status. Configure the server's channels using [setup](#the-other-setup-options). Read its stored host checks with `kedgr checks --cluster -e prod` from any environment on the server. Each running environment still sends its own critical `hosted:<project>/<environment>` alert for an environment that failed to start, and a recovery after repair and restart.
+One monitor per agent checks the server's disk, memory, Docker storage, public ports and reboot status. In a multi-server cluster it also checks each registered server's node (`server:<name>`, warning when one protocol behind and critical on any fault), Swarm manager quorum (`swarm_managers`, warning on an even count and critical when a manager is unreachable), whether ready Swarm nodes report the same Docker version (`docker_versions`, warning when they differ), and each remote server's disk mounts (`disk:<server>:<mount>`, while the agent's own server keeps `disk:<mount>`). Configure the server's channels using [setup](#the-other-setup-options). Read its stored checks with `kedgr checks --cluster -e prod` from any environment on the server. Each running environment still sends its own critical `hosted:<project>/<environment>` alert for an environment that failed to start, and a recovery after repair and restart.
 
 #### Another laptop
 
@@ -540,7 +806,7 @@ kedgr agent-info -e prod
 
 `kedgr version` needs no agent. It prints the CLI's version and platform (`kedgr dev linux/amd64` for a development build). `--json` prints an object with `version`, `release`, `os` and `arch`.
 
-`kedgr doctor` asks the agent to check itself, and prints the CLI's and the agent's versions first. If the agent is an older release, it adds a note that `kedgr setup` upgrades the agent; if the agent is newer, it says to upgrade this CLI. It exits `1` when a critical check fails.
+`kedgr doctor` asks the agent to check itself, and prints the CLI's and the agent's versions first. If the agent is an older release, it adds a note that `kedgr setup` upgrades the agent; if the agent is newer, it says to upgrade this CLI. It exits `1` when a critical check fails. Run `kedgr update` to upgrade the CLI.
 
 When this machine has no regular file at the current state key's expected setup filename under `~/.kedgr/keys`, doctor also prints, for example:
 
@@ -560,7 +826,7 @@ The agent's checks are:
 | `disk` | The root disk has more than 10 percent free. |
 | `docker`, `docker_api` | Docker answers, and its API version is compatible. |
 | `swarm_manager` | This server is a Swarm manager. |
-| `network` | The shared network exists and is an attachable overlay. It checks the network in the agent configuration, or else the one in the environment's settings. |
+| `network` | The shared network exists and is an attachable overlay. It checks the network in the agent configuration, or else the one in the environment's settings. A plain network warns unless doctor can confirm the cluster has exactly one server. Warns without failing the exit code when doctor cannot tell whether the overlay is encrypted. |
 | `ingress_tunnel` | The Cloudflare tunnel, once managed ingress is set up. |
 | `compose` | The Compose plugin answers. |
 | `registry:<host>` | The registry password of each registry that a deployed image app pulls from: whether the registry still accepts it. See [step 8](#step-8-keep-it-healthy). |
@@ -570,8 +836,11 @@ The agent's checks are:
 | `orphan_apps` | Apps that are deployed but no longer in the manifest. |
 | `drift:<app>` | A warning, not a failure: what an app runs differs from its applied release. See **Drift** in step 8. |
 | `compose_log_limit` | A warning, not a failure: services of deployed Compose apps whose logs grow without a size limit. See **Log rotation** in step 2. |
+| `memory_limit` | A warning, not a failure, shown only when Docker reports that it cannot limit memory: an app's `resources.memory` is then not enforced. See **On a Raspberry Pi** in [step 1](#step-1-prepare-a-server-and-set-it-up). |
 | `public_ports` | A warning, not a failure: TCP ports that listen on an address that is not loopback, private or VPN, and the ports that containers publish on one. Each port says what it is where Kedgr knows it, such as `2375 Docker API without TLS` or `5432 PostgreSQL`. Ports 22, 80 and 443 are listed without a warning. A listening port is not proof that it is reachable, because a firewall may sit in front. |
 | `reboot_required` | A warning, not a failure: the host has a reboot pending, and the packages that asked for it when the host lists them. A host without the update notifier has no such check. |
+| `servers` | Each server's `kedgr node` state in the cluster. Warns without failing the exit code when a node is `behind`, and fails critically on any fault (`unregistered`, `unreachable`, `refused`, `mismatch`, `unsupported`) or when the cluster's node list is unavailable. |
+| `docker_versions` | Ready Swarm nodes report the same Docker version. Warns without failing the exit code when they differ, or when a ready node's version is missing. Never critical. |
 | telemetry | The OTLP exporter, when configured. |
 
 A backup, a credential, an alert or a host warning in trouble does not make `doctor` exit non-zero: that is an alert, not a fault of the agent. The two host checks change nothing on the server. The firewall and the packages stay with your provisioning.
@@ -663,7 +932,7 @@ aliases:
 
 - The words are separated by spaces. Quotes are not interpreted, so a value with a quote is refused.
 - `-e` and `--config` cannot be in an alias. You give the environment on the command line or with `$KEDGR_ENV`.
-- An alias cannot take the name of a built-in command, such as `deploy` or `ps`. Its first word must be a command that talks to the agent, not another alias, `mcp`, `ui` or `setup`.
+- An alias cannot take the name of a built-in command, such as `deploy`, `ps` or `update`. Its first word must be a command that talks to the agent, not another alias, `mcp`, `ui` or `setup`. If a manifest already has an alias named `update`, `kedgr update` runs the built-in command instead, and every alias in that manifest is refused with `alias update shadows the built-in command update` until that alias is renamed.
 - `kedgr config validate` checks the aliases and names the one that is wrong. A manifest holds at most 64.
 - An overlay's alias replaces the base alias of the same name.
 
@@ -722,8 +991,28 @@ apps:
 | `hostnames` | Public hostnames for managed ingress. See [step 7](#step-7-put-it-on-the-internet). | none |
 | `service` | The name of an existing Swarm service to adopt. See [adoption](#adopting-an-app-that-already-runs). | `<project>-<environment>-<app>-<role>` |
 | `logging` | The log driver and options of the role's containers. See **Log rotation** below. | `json-file` or `local` with `max-size: 10m`, `max-file: 3` |
+| `placement` | Where the role's tasks run, in place of the app's `placement`: `server` or `labels`. See **Placement** below. | the app's, or any server |
 
 Kedgr names the Swarm service `<project>-<environment>-<app>-<role>`. The API's web role is `todo-prod-api-web`. Other containers on the network can reach it at that name.
+
+**Placement.** An image app, or any of its roles, may set a `placement` block with **exactly one** of `server` and `labels`, or `every_server: true` (with optional `labels` and `per_server`):
+
+```yaml
+    placement:
+      labels:
+        tier: api
+    roles:
+      web:
+        placement:
+          server: api1
+```
+
+- `placement.server` pins the app or role to one server, by its key in `servers`. Swarm places its tasks with `node.labels.kedgr.server==<name>`.
+- `placement.labels` matches any server that carries all of the listed node labels (each pair becomes a `node.labels.<key>==<value>` constraint). Keys starting with `kedgr.` are reserved, and values hold 1 to 128 characters that Swarm constraints accept.
+- `placement.every_server: true` (with optional `labels` and `per_server`) runs one replica (or `per_server` replicas, from 1 to 10) of the role on each matching server as Swarm global-mode services, so replicas stay spread across servers through deploys, restarts and rollbacks. Each replica above the first runs as its own Swarm service (`<service>-2`, `<service>-3`, …), and all of them answer to `<app>-<role>` on the network (`<project>-<environment>-<app>-<role>` reaches unit 1 only). It replaces `replicas`, refuses `server` and `volumes`, applies to image apps only, and is not available for an app named `ingress`. See [Place apps and the ingress connector](#place-apps-and-the-ingress-connector).
+- A role's `placement` overrides the app's. Without `placement`, Swarm places tasks on any server and one-off host work (hooks, migrations, image jobs and `run` sessions) runs on the agent's server. For `every_server`, one-off host work runs on an eligible matching server (the agent's server when it is eligible and matches, else the first matching server by name).
+- When a manifest lists two or more `servers`, they form one cluster: exactly one entry must set `agent: true` (`servers: exactly one server sets agent: true in a cluster of several servers`), every entry must set `address` (`servers.<name>.address: required in a cluster of several servers`), and every image role that mounts `volumes` (and every Compose app) must resolve to `placement.server`; otherwise `config validate` and deploy admission refuse it with `an app with data must name its server in a cluster of several servers`. Every role across any image app that mounts the same volume name must also resolve to the same server (`volume <volume> is also mounted by apps.<app>.roles.<role>, which is placed elsewhere`).
+- Before changing anything, a deploy checks placement against the live cluster: a pinned server must have joined with its `kedgr.server` label and a working `kedgr node`, and at least one ready, active server must match. See **Data that does not move** below for existing volumes.
 
 **Log rotation.** Docker keeps a container's logs in files. Kedgr gives each role's containers a limit, so a chatty app cannot fill the disk: at most 3 files of 10 MB each. This applies when the role sets no `logging` and the server's default log driver is `json-file` or `local`. To choose the driver or the limits, set `logging`:
 
@@ -807,15 +1096,13 @@ services:
 | --- | --- | --- |
 | `deploy_timeout` | How long an image rollout waits for the next gain in healthy replicas. A new high count and moving to the next role after verification each start a fresh window. | `120s` |
 | `drain_timeout` | Swarm's stop grace period for requests in flight. After Kedgr confirms candidate health, it allows this duration plus 15 seconds for Swarm to complete the update and the old tasks to drain. | `30s` |
-| `start_attempts` | How many failed task starts a rollout tolerates before it gives up (1 to 10). | `3` |
+| `start_attempts` | How many failed task starts a rollout tolerates before it gives up (1 to 10). Does not apply to an update of a start-first role with a Docker health check, which gives up at the first failed start; applies to first deploys, updates from 0 replicas, stop-first roles and uptime roles. | `3` |
 | `retain` | How many recent releases and, separately, terminal operation journals to keep for the app. At least 1. The applied release is kept as well. | `5` |
 | `verify` | Whether the deploy checks, at its end, that each role's port and hostnames answer. A failed check warns and never fails the deploy. | `true` |
 
 With the example values, Docker marks a container that never becomes healthy as unhealthy after about 75 to 90 seconds, within one 120-second progress window.
 
-Each role gets a full `deploy_timeout` when it starts, including the time to record and apply the service change and inspect the result. Only a new high count of distinct healthy replica slots of the new version renews that window. Once all replicas are healthy, they must stay healthy at each observation for five seconds. The confirmation poll must begin at or after the end of the hold and finish by the last startup cutoff plus five seconds and 15 seconds of grace. If the hold resets, the role has until the last startup cutoff to regain coverage.
-
-For an update, confirmation starts a separate `drain_timeout` plus 15 seconds for Swarm to finish the update, old tasks to drain, and Kedgr to record the role as verified. Kedgr records a newly created role as verified by its confirmation deadline. After verification, the next role starts with a full window. After the last role, the final service, health, and drain checks and the record of the switch share a fresh `deploy_timeout` plus 15 seconds.
+> **Good to know.** [What an image deploy does](#what-an-image-deploy-does) shows how a rollout spends these windows: the five-second hold once every replica is healthy, and the separate drain window. The spec's [Timing settings](spec-v1.md#timing-settings) has the exact deadlines.
 
 #### Hooks and migrations
 
@@ -866,6 +1153,7 @@ These run during a deploy. [Step 6](#step-6-ship-a-new-version-of-the-api) expla
 | `file` | The Compose file, relative to the manifest directory. It must be a regular file inside it, not larger than 512 KiB. The CLI reads it and sends it with the deploy. |
 | `stateful` | `true` means a command that would recreate or remove this app is refused unless it carries `--allow-recreate` and an admin token. Once a release with `stateful: true` is applied, a deploy that drops it or changes the app's kind is refused until an admin runs `kedgr stateful clear <app>`. |
 | `project_name` | The Compose project name. Default `<project>-<environment>-<app>`, so `todo-prod-postgres`. Compose names volumes after it, so **never change it** once the app holds data. Set it to the existing name when you adopt a running project. |
+| `placement` | Where the Compose app runs. Only `placement.server` is accepted (`a Compose app runs on one server; use placement.server`). Without it, the app runs on the agent's server. |
 
 Compose rules to remember:
 
@@ -873,7 +1161,13 @@ Compose rules to remember:
 - **Do not publish ports** on all interfaces. A deploy that publishes one is refused with `service … publishes port … on all interfaces; bind it to a private address`. Here nothing is published.
 - A `build:` section is refused. Compose apps deploy images only.
 - Settings that reach into the host (for example, privileged mode, host namespaces, extra capabilities, devices, host bind mounts, `env_file`, secrets or configs read from host files, or sharing a container outside the project) need an `admin` token. The full list is in the [spec](spec-v1.md#compose-app-deploy).
+- A bind mount or a volume's bind `device` (for example `driver_opts` with `o: bind` and a relative path such as `./data`) must not point inside the server's Compose directory, which each deploy replaces. Use a named volume or a host path outside that directory.
 - A Compose deploy has no automatic rollback and takes no `--version`. The next deploy brings the project to its file.
+- **Compose apps on another server.** When `placement.server` names a server other than the agent's, `kedgr node` runs every Compose command (`config`, `hash`, `up`, `restart`, `ps` and `down`) on that server:
+  - Bind mounts, volume bind devices and `env_file` paths name paths on **that server**, not on the agent's server. Neither a bind mount nor a volume's bind `device` (such as `device: ./data` with `o: bind`) may point inside `/var/lib/kedgr-node/compose` on that server, which each deploy replaces.
+  - `kedgr node` runs Compose there with `HOME` set to the project directory (and `/var/lib/kedgr-node/compose` for its version check), so only a system-wide Compose plugin works (for example under `/usr/libexec/docker/cli-plugins`), or a standalone Compose binary configured on the node.
+  - When `docker compose up` fails on another server, the stored diagnostic is the fixed text `logs unavailable` (with `up`'s exit status when it exited non-zero), not Compose's output, because Compose there can read host files the agent never sees and cannot redact.
+  - If that server runs an older `kedgr node` (protocol 1), the deploy is refused before any change with `server <name> runs an older kedgr node that cannot run Compose; upgrade it with kedgr setup`.
 
 `examples/todo/deploy/postgres.yml`:
 
@@ -927,6 +1221,22 @@ Three details matter:
 > ```
 >
 > The agent fills in `${POSTGRES_PASSWORD}` when it deploys. See [Environment](#step-2-write-the-manifest) above.
+
+#### Data that does not move
+
+An app's existing volumes stay on their server. In a cluster of two or more servers, a deploy checks where a Compose app's applied release ran and asks every server whether each image role's volumes exist before changing anything. Removing an app without `--volumes` also records which server kept its volumes, so a later deploy to another server stays refused even if that server has since left Swarm, until `kedgr remove <app> --volumes` confirms the volumes are gone or the app is deployed back on that server. A placement change that would move a data-bearing app to another server is refused with:
+
+`app <app> keeps its data on server <from>; moving it to <to> is not supported. Back up its volumes, remove the app with its volumes, then deploy it on <to> and restore`
+
+On a remote server, Kedgr creates missing image-role volumes with `kedgr.project` and `kedgr.environment` labels before mounting them so `kedgr node` recognises them as Kedgr's. If an unlabelled volume of the same name already exists on the target server, the deploy is refused with:
+
+`app <app>: volume <volume> on server <server> was not created by Kedgr and may hold data; Kedgr will not mount it. Give the app's volume a new name in the manifest and copy the data into it by hand; see "Copy an unlabelled volume into a Kedgr volume" in the user guide`
+
+If an unlabelled volume of that name exists on a different server than the proposed target, Kedgr treats it as possible data rather than absent and refuses with:
+
+`app <app>: volume <volume> on server <from> was not created by Kedgr and may hold this app's data; Kedgr will not place the app on <to>. Give the app's volume a new name in the manifest and copy the data into it by hand; see "Copy an unlabelled volume into a Kedgr volume" in the user guide`
+
+See [Copy an unlabelled volume into a Kedgr volume](#copy-an-unlabelled-volume-into-a-kedgr-volume).
 
 #### The overlays
 
@@ -1039,7 +1349,7 @@ Setup runs this guide at a terminal when it has an admin token. Run `kedgr secre
 `kedgr secret set` takes the value in one of two ways. Typed at a terminal, Kedgr asks for the value without showing it, and for some secrets checks it first. Piped, the value is read from standard input: one trailing LF or CRLF is stripped, any other line break is refused, an empty value is refused with `no value entered`, and nothing else happens. Type the value yourself; pipe it in CI and scripts. [What Kedgr does at a terminal](#what-kedgr-does-at-a-terminal) lists each step.
 
 ```bash
-# The registry token: a GitHub token that can read packages. Note --registry.
+# The registry token: a GitHub token that can read packages. You can leave out --registry when running with the manifest that names the secret.
 kedgr secret set GHCR_TOKEN --registry ghcr.io -e prod
 
 # Passwords you make up. They never appear on screen.
@@ -1049,7 +1359,7 @@ openssl rand -hex 24 | kedgr secret set REDIS_PASSWORD -e prod
 
 Two rules about `--registry`:
 
-- A secret that a manifest's `registries.<host>.password_secret` names **must** be set with `--registry <host>` (`ghcr.io` here) when it is first set. A deploy that finds it set without, or for a different host, refuses to use it. Setting it again later needs no `--registry`: Kedgr keeps the registry the stored secret has ([rotating a secret](#rotating-a-secret)).
+- When `--registry` is not given and NAME is not stored yet, `secret set NAME` uses the registry whose `password_secret` the manifest names as NAME (unless more than one registry or an app also names it). An explicit `--registry` wins. Without a manifest (or with a manifest of another project), a registry password needs `--registry <host>` (`ghcr.io` here) when it is first set. A deploy that finds it set without its registry, or for a different host, refuses to use it. Setting a stored secret again without `--registry` keeps its stored registry ([rotating a secret](#rotating-a-secret)).
 - A secret listed in an app's `env.secret` **must not** have `--registry`. A secret is one or the other. To turn a registry password into a plain secret, remove it with `kedgr secret rm` first, then set it.
 
 Secrets are limited to 64 KiB. For a Compose app, a value cannot contain a line break.
@@ -1063,7 +1373,7 @@ kedgr secret generate POSTGRES_PASSWORD -e prod
 # generated POSTGRES_PASSWORD (32 bytes, hex)
 ```
 
-The agent makes the value from a cryptographic random source and stores it. It is never printed, logged, or shown in a plan or the audit log, and like every secret it cannot be read back. A deploy gives the app the value.
+The agent makes the value from a cryptographic random source and stores it. It is never printed, logged, or shown in a plan or the audit log, and like every secret it cannot be read back. A deploy gives the app the value. A generated value has no copy anywhere, and it cannot be copied later, because Kedgr never gives it back. To keep a copy, make the value with [Keep secrets in a Bitwarden vault](#keep-secrets-in-a-bitwarden-vault) instead. For a secret that is already stored, that is a rotation: see [rotating a secret](#rotating-a-secret).
 
 Declare secrets the manifest may generate under `secrets`, and set `min_version` to the release that ships that key so an older agent is refused before the request:
 
@@ -1143,10 +1453,10 @@ Each `missing:` line identifies a secret the manifest needs that is absent or st
 
 With no name, `kedgr secret set -e prod` first generates declared secrets, then asks for each unmet secret with `Value of NAME (hidden, Enter skips):`. It checks registry passwords and Cloudflare tokens before storing them. A refused value is asked for again; an empty line prints `skipped NAME`. A held request stops the guide. If the agent redacted a required display field of a held secret store, the guide prints the approval ID and expiry with `plan details were redacted`; a held declared generation can still show a plan with masked values. A password stored for the wrong registry is replaced in one set; a registry password needed as a plain secret must first be removed.
 
-When given a name and standard input is a terminal, `kedgr secret set` does the steps below in this order. A piped value skips all of them: it makes one request, with no guide, no prompt and no check, and the agent keeps the stored registry.
+When given a name and standard input is a terminal, `kedgr secret set` does the steps below in this order. A piped value skips the guide, the prompt and the check. Without `--registry`, if the manifest names NAME as one registry's `password_secret` (and no app reads it as a plain secret), a pipe still checks whether NAME is already stored so the manifest's registry applies only on the first set; otherwise it makes one request, and a stored secret always keeps its stored registry.
 
 - **Agent.** First, Kedgr asks the agent which secrets it holds. If the agent cannot be reached (`agent connection failed at 192.168.50.5:7710: connection refused`) or refuses the agent token (for example `agent returned HTTP 401: unauthorized`), the command stops with exit code `1` before the prompt, so you never type a value for nothing.
-- **Replaces.** If NAME is already stored, Kedgr says so before the guide. For a registry password it prints `NAME is stored as the password for ghcr.io. The new value replaces it.` For any other secret it prints `NAME is already stored. The new value replaces it.` When `--registry` is omitted, Kedgr uses the stored registry for the guide and the check.
+- **Replaces.** If NAME is already stored, Kedgr says so before the guide. For a registry password it prints `NAME is stored as the password for ghcr.io. The new value replaces it.` For any other secret it prints `NAME is already stored. The new value replaces it.` When `--registry` is omitted, a stored secret keeps its stored registry for the guide and the check; when NAME is not stored yet, Kedgr uses the manifest's registry instead.
 - **Manifest.** Kedgr reads the selected manifest to recognise the secret. `--manifest-dir DIR` reads another directory instead. With no manifest there, it still asks for the value. If `kedgr.yml` is there but does not load, Kedgr prints `manifest not loaded: <reason>`, still asks for the value, and skips the check, which needs the manifest.
 - **Guide.** For `--registry ghcr.io`, Kedgr says the secret is the password it uses to pull images from ghcr.io, and prints a link to GitHub's form for a classic token with only `read:packages` selected and the note `kedgr-<project>-<env>`. GitHub's container registry accepts only classic tokens, not fine-grained ones. For any other `--registry HOST` it prints one line saying what the secret is, with no link. For the secret that `ingress.cloudflare.api_token_secret` names, it prints a link to Cloudflare's token form with the permissions filled in ([step 7](#step-7-put-it-on-the-internet)).
 - **Hidden prompt.** It prints `Value of NAME (hidden):` and reads the value without showing it. The CLI restores the terminal before exiting on Ctrl-C, SIGTERM, or Unix SIGHUP. The exit codes are `130` for Ctrl-C, `143` for SIGTERM, and `129` for SIGHUP. The interrupted prompt stores nothing. An empty value is refused with `no value entered`.
@@ -1197,7 +1507,7 @@ The name `TUNNEL_TOKEN` is reserved for managed ingress. You cannot use it for y
 
 #### Rotating a secret
 
-Rotate a secret by running `kedgr secret set` again with the new value. At a terminal, Kedgr first says that the new value replaces the stored one. What else happens depends on the kind of secret.
+Rotate a secret by running `kedgr secret set` again with the new value. At a terminal, Kedgr first says that the new value replaces the stored one. What else happens depends on the kind of secret. For a secret you keep in a Bitwarden vault, rotate it with `secret new --replace` from [Keep secrets in a Bitwarden vault](#keep-secrets-in-a-bitwarden-vault), so the vault gets the new value first. The steps below still apply.
 
 Kedgr tells you first when a credential is refused or about to expire. `kedgr doctor` and a Telegram alert name the check, such as `registry:ghcr.io` or `cloudflare_token`, and the command that replaces the value. The checks and their messages are explained in [step 8](#step-8-keep-it-healthy). After you run `secret set` with a working value, `doctor` shows `accepted` at once, and the recovery alert follows within 10 minutes. The failures below are what happens when a check is missed.
 
@@ -1251,6 +1561,82 @@ kedgr deploy api -e prod --version <version>
 ```
 
 Set the secret, change the password, then redeploy `api`, in a quiet moment: from the `ALTER USER` until `api` is redeployed, `api` cannot connect to the database.
+
+#### Keep secrets in a Bitwarden vault
+
+Kedgr never gives a secret back. To keep a copy, store the secret with the scripts from [Copy the key to a Bitwarden vault](#copy-the-key-to-a-bitwarden-vault). They save the value in your vault first, check it there, then pipe it to `kedgr secret set`. The value never appears on a command line, on screen or in a file. That section lists what each script needs, and its layout table shows the secrets note the scripts keep for each environment.
+
+- `secret new NAME -e ENV` makes a random value for NAME, or reads one with `--paste`. It saves the value in the secrets note, then stores it in Kedgr.
+- `secret from-vault NAME -e ENV` reads NAME from the secrets note and stores it in Kedgr again. Use it after `secret new` stopped at the Kedgr step, or to set the same value again.
+
+A value that Kedgr already stores cannot be copied to the vault, because Kedgr never gives it back. For such a NAME, `secret new` makes a new value and replaces Kedgr's. That is a rotation, so it needs `--replace`, and the steps in [Rotating a secret](#rotating-a-secret) apply.
+
+Run them from the project folder: the scripts ask `kedgr` which project the environment belongs to. On Windows, run `pwsh -File .\kedgr-vault.ps1 secret new POSTGRES_PASSWORD -e prod`. On Linux or macOS, run `sh kedgr-vault.sh secret new POSTGRES_PASSWORD -e prod`.
+
+| Option | Command | What it does |
+|---|---|---|
+| `-e ENV` | both | Required. The environment, as for `kedgr`. |
+| `--paste` | `secret new` | Read the value from standard input instead of making one. |
+| `--format FORMAT` | `secret new` | The characters of a made value: `hex`, the default, or `alnum`. |
+| `--bytes N` | `secret new` | The length of a made value, from 16 to 256. The default is 32. |
+| `--registry HOST` | both | Passed on to `kedgr secret set`. On the first set, needed only when no matching manifest names the secret as a single registry's password; a stored secret keeps its registry unless `--registry` is given ([Set the secrets the first deploy needs](#set-the-secrets-the-first-deploy-needs)). |
+| `--replace` | `secret new` | Rotate the secret: replace a value that the note holds or that Kedgr stores. Without it, `secret new` refuses a NAME that is in the note or stored in Kedgr. |
+| `--folder NAME` | `secret new` | Put a new secrets note in this folder, as for `keys`. |
+| `--no-folder` | `secret new` | Put a new secrets note in no folder. Use this option on its own in place of `--folder NAME`. |
+
+A made value follows the rules of `kedgr secret generate`. `hex` is `--bytes` random bytes written as hex, and `alnum` is `--bytes` random letters and digits. The scripts have no `base64` format. `--paste` cannot be combined with `--format` or `--bytes`.
+
+With `--paste`, a piped value loses one trailing LF or CRLF, as with `kedgr secret set`. At a terminal, the script prints `Value of NAME (hidden): ` and reads one line without showing it. The PowerShell prompt shows an asterisk for each character. A Linux terminal cuts a line at 4095 bytes, as it does for `kedgr secret set`, so pipe a value longer than 4 KB. On Linux and macOS, the PowerShell prompt drops a tab character, so pipe a value that holds a tab.
+
+The script refuses a value that is empty, that is not valid UTF-8, that has a line break, or that is longer than 65536 bytes. NAME follows the rules for a Kedgr secret name and cannot be `TUNNEL_TOKEN`, which managed ingress reserves.
+
+`secret new` works in this order:
+
+1. It checks its arguments, `bw`, `kedgr`, the vault and the secrets note. Without `--replace`, it then runs `kedgr secret list` to check that Kedgr does not store NAME. All of this comes before it makes or reads the value, and a refusal at this step changes nothing.
+2. It saves the value as a hidden field of the secrets note, and makes the note on first use. Then it compares the vault's copy with the value. If they differ, it stops before Kedgr.
+3. It prints the line below and pipes the value to `kedgr secret set`. Kedgr's own output follows.
+
+<!-- kedgr-vault-output: secret-new -->
+```text
+vault: saved POSTGRES_PASSWORD in "kedgr todo/prod secrets"
+```
+
+If `kedgr secret set` fails after that line, the vault holds the new value, and the script could not confirm what Kedgr holds. Kedgr may hold the old value, or the new one if only its reply was lost. The retry is the same either way, and the script names it: fix the cause, then run `secret from-vault` for the same NAME with the same `-e` and `--registry`.
+
+Exit `0` means the vault and Kedgr both have the value. Exit `2` means a usage error, printed as for `keys`: `kedgr-vault: MSG`, then the usage line. Exit `1` means a run error. Besides the run errors listed for `keys`, these go to stderr:
+
+```text
+kedgr-vault: kedgr is not on PATH: install the Kedgr CLI
+kedgr-vault: base64 is not on PATH: the sh script needs base64
+kedgr-vault: kedgr could not choose the project for -e ENV: run this from the project folder
+kedgr-vault: the vault has no item named "NOTE"
+kedgr-vault: the vault has N items named "NOTE"
+kedgr-vault: the vault item "NOTE" is not a personal Secure Note
+kedgr-vault: the vault item "NOTE" is archived: unarchive it, then run this again
+kedgr-vault: NAME is already in "NOTE": pass --replace to rotate it
+kedgr-vault: NAME is already stored in Kedgr: pass --replace to rotate it
+kedgr-vault: kedgr secret list failed with exit N
+kedgr-vault: kedgr secret list gave unexpected output
+kedgr-vault: NAME is not in "NOTE"
+kedgr-vault: "NOTE" has N fields named NAME
+kedgr-vault: no value entered
+kedgr-vault: the value is not valid UTF-8
+kedgr-vault: the value has a line break: a Compose app cannot take one
+kedgr-vault: the value is longer than 65536 bytes
+kedgr-vault: the vault did not keep the new value of NAME: Kedgr was not changed
+kedgr-vault: kedgr secret set failed with exit N: the vault keeps the new value of NAME. Fix the cause, then run secret from-vault for NAME with the same -e and --registry.
+kedgr-vault: kedgr secret set failed with exit N
+```
+
+Here `NOTE` is the secrets note's name. `secret from-vault` refuses a vault value that is empty, has a line break or is longer than 65536 bytes, with `the vault's value of NAME` in place of `the value`. The `bw could not STEP` errors from `keys` can appear too, with `update the note` as a further STEP. Kedgr's own errors pass through unchanged.
+
+Three things the script does not do for you:
+
+**Kedgr does not check a piped value.** The scripts pipe the value, so `kedgr secret set` skips the checks it runs at a terminal ([What Kedgr does at a terminal](#what-kedgr-does-at-a-terminal)). After you store a registry password or the Cloudflare token this way, run `kedgr doctor` and look for `accepted` on the `registry:<host>` or `cloudflare_token` check.
+
+**Declared secrets are generated without a vault copy.** `kedgr setup`, `kedgr secret generate` and `kedgr secret set` without a NAME generate every declared `generate:` secret that is not stored yet. They make the value on the server, so the vault gets no copy. Store a secret you keep in the vault with `secret new` before you run them, or remove its `generate:` block from the manifest.
+
+**A rotation needs more than a new value.** `secret new --replace` changes the value in the vault and in Kedgr. The apps that use it still need a redeploy, and a database password must change in the database too. See [Rotating a secret](#rotating-a-secret).
 
 ---
 ### Step 4. The first deploy
@@ -1333,7 +1719,9 @@ kedgr deploy api -e prod --version 1.4.2 --dry-run
 kedgr deploy api -e prod --version 1.4.2
 ```
 
-`versions` prints one tag per line. Add `--json` for one document with `repository` and `tags`. A denied lookup asks for a human admin token. The CLI never falls back to local Docker credentials. For a private registry the agent also needs the named password secret bound with `--registry` to that image host. Listing and resolution share one registry trust policy. They talk to the registry over HTTPS, or loopback HTTP, with no redirects. A Bearer realm must match that exact origin, except Docker Hub's documented `https://auth.docker.io/token` for the standard Hub hostnames. Resolution uses a manifest HEAD, accepts the usual OCI and Docker manifest and index types, and needs one canonical `sha256:` digest. That scoped lookup does not hand credentials to Docker. Ordinary pulls stay on the deploy path.
+`versions` prints one tag per line. Add `--json` for one document with `repository` and `tags`. A denied lookup asks for a human admin token. The CLI never falls back to local Docker credentials. For a private registry the agent also needs the named password secret bound with `--registry` to that image host.
+
+> **Good to know.** Listing and resolution talk to the registry over HTTPS, or loopback HTTP, with no redirects. They accept a token service (Bearer realm) only on that exact origin, except Docker Hub's own. The lookup does not hand credentials to Docker, and ordinary pulls stay on the deploy path. The spec's [Registries](spec-v1.md#registries) has the exact rules.
 
 `--dry-run` and `--dry-run --json` return the pinned preview and admit nothing. The preview may already have called the agent for a plan. `--json` alone, a redirected preview or piped consent cannot authorize admission. After you confirm, moving the tag leaves the plan, the admitted request, Swarm and the applied release on the digest you saw.
 
@@ -1452,7 +1840,7 @@ The release is recorded as not clean, and `history` shows it next to the commit:
 
 #### All the apps in one command
 
-Deploying app by app shows what each deploy does. Once the project is set up, one command deploys every app of the manifest, in the order `depends_on` gives: an app after the apps it depends on, and among the apps that are ready, the first by name. Here that is `postgres`, `redis`, then `api`. The todo manifest has one image app, so a plain `--version` names its version. Checkout identity is captured first. That capture compares the frozen identity, not a later working-tree status. A revision or worktree change during the capture is refused before resolution or mutation. Compose files are frozen with it. Only protected mutable tags are resolved. For an interactive protected selection, including `--dry-run`, every plan is fetched and checked before admission, then one default-no confirmation covers the batch. A plain or digest batch still submits in dependency order after local and kept-version preflight.
+Deploying app by app shows what each deploy does. Once the project is set up, one command deploys every app of the manifest, in the order `depends_on` gives: an app after the apps it depends on, and among the apps that are ready, the first by name. Here that is `postgres`, `redis`, then `api`. The todo manifest has one image app, so a plain `--version` names its version.
 
 ```bash
 kedgr deploy -e prod --version 1.4.2 --dry-run
@@ -1475,7 +1863,7 @@ redis  succeeded
 api  succeeded
 ```
 
-- **Everything is prepared first.** The CLI captures checkout identity, freezes the manifest and Compose bytes, and refuses a switched checkout before any registry lookup. That capture compares the frozen identity, not a later working-tree status. Protected mutable tags are resolved next. An interactive protected selection, including `--dry-run`, fetches and checks every plan before admission. A plain or digest batch submits in dependency order after local and kept-version preflight. A missing Compose file or a bad version for the last app leaves the first apps undeployed.
+- **Everything is prepared first.** The CLI captures checkout identity, freezes the manifest and Compose bytes, and refuses a switched checkout before any registry lookup. Only protected mutable tags are resolved, and they come next. An interactive protected selection, including `--dry-run`, fetches and checks every plan before admission. `--dry-run` stops there; a live batch then asks once for the whole batch, and the default answer is no. A missing Compose file or a bad version for the last app leaves the first apps undeployed.
 - **It stops at the first failure.** The command exits with that app's code, prints `deploy stopped at <app>; not run: <the apps after it>` and runs nothing more. With `--dry-run` it plans every app, goes on past a plan that fails, and exits `1` if any failed.
 - **Versions.** A plain `--version` is for a manifest with exactly one image app. With several, name each one: `--version api=sha256:...`, once for each app. A plain version together with `app=version`, an `app=` that names an unknown app or a Compose app, and a repeated app are refused with exit `2` before anything is sent.
 - **An image app given no version keeps the one it runs now.** Kedgr deploys the digest of its last release, and the tag it was deployed with, and applies the new manifest, migrations and hooks as in any deploy. This is how a change to the manifest alone reaches every app. An app that was never deployed has no version to keep: the command refuses it with `image app api is not deployed yet: give --version api=REF` and exit `2`, before anything is deployed. A first deploy names a version for every image app. The command reads each version before it deploys anything. On a plain or digest-only batch it sends that reading along as a keep, so a digest that changed since it was read is refused with `app api changed since its version was read: it runs sha256:… now, not sha256:…; deploy it again`, and that app is not deployed. On an interactive protected batch that also names a tag, a kept image is pinned to the release id, digest and tag already read. A change of that release id, including only the tag while the digest stays the same, conflicts at that app's preview or admission. Earlier apps in the batch may already have run.
@@ -1492,9 +1880,9 @@ A deploy verifies the new version before recording the switch. If a rollout fail
 2. **Check.** Validates the manifest. Confirms every secret has a value. Pulls the image by digest. On a protected path the request already carries a digest. On an unprotected path the agent may still resolve a tag here.
 3. **Pre-deploy hooks.** Runs them in order. A failure stops the deploy with nothing changed.
 4. **Migrations.** Runs `version`, then `apply`, then `version` again (see step 6).
-5. **Start new.** Starts the new version *beside* the old one, or after the old one has stopped for a role that mounts a read-write volume, so two versions never write the volume at once. Each role starts with its own `deploy_timeout`. A new high count of healthy candidate replica slots renews the window. Full coverage starts the five-second hold. Lost coverage, an unreadable observation that prevents confirming coverage, or a newly observed failed start resets the hold. Docker's health-check `start_period` controls when failed probes count toward the container's unhealthy status. Kedgr counts failed starts during the hold too, and gives up as soon as they reach `start_attempts` (3 by default).
+5. **Start new.** Starts the new version *beside* the old one, or after the old one has stopped for a role that mounts a read-write volume, so two versions never write the volume at once. Each role starts with its own `deploy_timeout`. A new high count of healthy candidate replica slots renews the window. Full coverage starts the five-second hold. Lost coverage, an unreadable observation that prevents confirming coverage, or a newly observed failed start resets the hold. Docker's health-check `start_period` controls when failed probes count toward the container's unhealthy status. A clean exit of a new task counts as a failed start in every rollout, including during the hold. On an update of a start-first role with a Docker health check that replaces running tasks, Swarm pauses at the first failed start so that slot and any unreached slots keep their old replicas (a slot already updated before a later slot failed runs the new version until restored; if an unhealthy new container exits with code 0, Swarm can still stop that slot's old replica), and Kedgr stops waiting, captures diagnostics, then restores the previous version. A first deploy, an update of a role stopped at 0 replicas, a stop-first role and an uptime role give up once failed starts reach `start_attempts` (3 by default).
 6. **Switch and drain.** Swarm switches traffic and gives the old version a stop signal and `drain_timeout` to finish requests in flight. Once Kedgr confirms candidate health after the hold, it allows a separate `drain_timeout` plus 15 seconds for Swarm to complete the update, old tasks to drain, and the role to be recorded as verified. After the last role is verified, Kedgr checks the live services, health and drain again. Each role that sets `readiness` must then answer on the shared network (see "Reachability checks" below). Kedgr records the switch within a fresh `deploy_timeout` plus 15 seconds.
-7. **Publish.** With managed ingress, updates the app's routes and DNS records. A failure here is reported and the command exits non-zero, but the new version stays running.
+7. **Publish.** With managed ingress, updates the app's routes and DNS records. A failure here is reported and the command exits non-zero, but the new version stays running. Before managed ingress is applied, the deploy skips publishing and prints a warning.
 8. **Post-deploy hooks.** Runs them in order. A failure is reported, but does not undo the deploy.
 9. **Reachability.** For each role with a `port`, checks that the port answers on the shared network, and for each of its `hostnames` that the hostname answers from outside. A check that fails only warns. See "Reachability checks" below.
 10. **Record and tidy.** Writes the release, trims the app's release and operation history to `retain`, and releases the lock. Use `prune` to remove eligible images and stopped hooks.
@@ -1574,7 +1962,7 @@ role web: hostname "handmade" is not in the manifest; the first deploy drops it
 role web: env LEGACY_FLAG is not in the manifest; the first deploy drops it
 ```
 
-Read these lines before you deploy. To keep a setting, put it in the manifest (`user` and `entrypoint` are role keys). Environment variables are listed by name, never by value. The same is true of every later deploy: a change made by hand to a running service, such as `docker service update --user`, does not survive the next deploy. A service with added capabilities, privileges, a host mount, a published port or another network is refused.
+Read these lines before you deploy. To keep a setting, put it in the manifest (`user`, `entrypoint` and `placement` are role keys). Environment variables are listed by name, never by value. The same is true of every later deploy: a change made by hand to a running service, such as `docker service update --user`, does not survive the next deploy. A service with added capabilities, privileges, a host mount, a published port or another network is refused. Before the first deploy or restart labels an adopted Swarm service, its first `scale` replaces its replicas once to add Kedgr's labels; later scales keep running replicas.
 
 The spec's [adoption checklist](spec-v1.md#adopting-an-existing-deployment) lists the steps.
 
@@ -1591,9 +1979,10 @@ All of these are read-only, and work with a `read` token.
 ```bash
 kedgr ps       -e prod
 kedgr describe api -e prod
+kedgr server list -e prod
 ```
 
-`ps` lists the selected environment’s managed apps, including the ingress connector. `ps --all` includes other visible workloads. The App column shows the Kedgr app key for managed apps and the Docker name for unmanaged workloads. Docker name shows the service or Compose project; an image with multiple roles shows a service count, with each name in `describe`. The table also shows roles, running and desired replicas, health, running images and backup ages. Older agents without ownership metadata show the full inventory. `describe <app>` shows one app in full: roles, tasks, the last deploys, the last job results, and what differs from the applied release, as the `drift` and `scaled` lines (see **Drift** in step 8). When a name is ambiguous (a Swarm service and a Compose project with the same name), write `image:api`, `swarm:api` or `compose:api`.
+`ps` lists the selected environment’s managed apps, including the ingress connector. `ps --all` includes other visible workloads. The App column shows the Kedgr app key for managed apps and the Docker name for unmanaged workloads. Docker name shows the service or Compose project; an image with multiple roles shows a service count, with each name in `describe`. The table also shows roles, running and desired replicas (for an image role or connector with `every_server: true`, shown as `2/2 (one per server)` or, when `per_server` is above 1, `4/4 (2 per server)`, where the desired count is Swarm's current desired count across matching servers), health, running images and backup ages. Older agents without ownership metadata show the full inventory. `describe <app>` shows one app in full: roles, tasks (including each running replica's `started_at` and, in text output, its `uptime`, computed with this machine's clock), the last deploys, the last job results, and what differs from the applied release, as the `drift` and `scaled` lines (see **Drift** in step 8). `describe` and `logs` accept an app key or a workload's reference name, such as `shop-prod-db` for a Compose project or `legacy-web` for an unmanaged Swarm service. For a managed image app such as `ingress`, use `ingress` even if the Docker name column shows `connector-svc`. If an app key and a reference name are the same, the bare name selects the managed app. Use `image:NAME`, `swarm:NAME` or `compose:NAME` to select a workload by kind and reference name when names collide.
 
 For example, this table shows an image app named `web` scaled to zero:
 
@@ -1603,7 +1992,45 @@ App  Kind   Roles  Docker name        Replicas  Health  Running image  Backup ag
 web  image  main   demo-dev-web-main  0/0       -       -              -
 ```
 
+When the replicas in the table run on more than one server, a Servers column after Replicas names the servers each app runs on:
+
+<!-- kedgr-output: ps-servers.golden -->
+```text
+App  Kind   Roles  Docker name        Replicas  Servers            Health   Running image  Backup age
+api  image  web    demo-dev-api-web   1/1       desktop            healthy  reg/api:v1     -
+web  image  main   demo-dev-web-main  2/2       desktop, worker-1  healthy  reg/web:v1     -
+```
+
+In `ps --json` and `describe --json`, each replica has `server`, the name `server list` shows for the server that runs it. It is left out when no listed server runs the task, for example while Swarm has not placed it yet. Each replica also has `started_at`: when its running container started, in RFC 3339 UTC. It is left out when the container is not running or the agent could not inspect it. A role running in Swarm global mode (`every_server: true`) also carries `every_server: true`, and `per_server` when `placement.per_server` is above 1.
+
 Scripts that parsed the former `ps` key-value output can use `ps --json` for managed apps or `ps --all --json` for the former full scope. Other commands also accept `--json` for machine-readable output.
+
+`server list` lists the servers of the Swarm cluster the agent runs in: each server's name, role, state, availability, node and address, how many of the selected environment's tasks run on it, and its labels. The agent's own server shows `manager (agent)`. The agent's own server is always named by the agent's hostname. Any other server wants the first valid one of its `kedgr.server` label and its hostname, in that order: a label that is not a valid name falls through to the hostname. If neither is valid, if the wanted name is the agent's name, or if another server wants the same name (the agent's server included), the server is named by the first 12 characters of its node ID instead, or by its full node ID if those are taken too. A server that can get none of these names is not listed. `server list --json` prints the same rows as JSON objects with `name`, `role`, `agent`, `address`, `state`, `availability`, `tasks`, `labels` and `node`.
+
+The node column says how the server's kedgr node answers the agent: `agent` for the agent's own server, which needs none; `current` when the node speaks the agent's protocol; `behind` when it speaks the protocol before it; `unregistered` when the server has no kedgr node; `unreachable` when the node does not answer; `refused` when it refuses the agent's node token; `mismatch` when it answers as another Swarm node; and `unsupported` when it speaks a protocol the agent does not support.
+
+For example, this cluster has the agent's server and a drained worker whose node does not answer:
+
+<!-- kedgr-output: server-list.golden -->
+```text
+Name      Role             State  Availability  Node         Address        Tasks  Labels
+desktop   manager (agent)  ready  active        agent        172.21.112.66  3      -
+worker-1  worker           down   drain         unreachable  10.0.0.5       0      kedgr.server=worker-1, zone=b
+```
+
+#### Drain, activate and remove a server
+
+```bash
+kedgr server drain api2 -e prod --timeout 10m
+kedgr server activate api2 -e prod
+kedgr server remove api2 -e prod
+```
+
+These commands act on the Swarm cluster over SSH to the manifest's `agent: true` server, where they run Kedgr's local helper as the `kedgr` user. Each accepts `--project`, `--manifest-dir`, `--dry-run` and `--json` (printing one JSON result object). `drain` also accepts `--timeout` (default `10m`).
+
+- **`kedgr server drain NAME`** checks every hosted environment on that agent before changing the node. It refuses the agent's own server (`<name> is the agent's server`), any applied app with data on `NAME` (`app <project>/<env>/<app> has data on <name>`), any app removed without `--volumes` whose volumes were kept on `NAME` (`app <project>/<env>/<app> kept its data on <name>; remove its volumes or deploy it there first`), any applied app with data that names no server (`app <project>/<env>/<app> has data and names no server; set placement.server before draining a server`), and any role whose placement has no other ready, active server (`app <project>/<env>/<app> role <role>: no other ready, active server matches its placement`). Once the checks pass, it sets the node's availability to `drain` and waits up to `--timeout` until every moved task is confirmed ready elsewhere (`drained <name>; every moved task is ready elsewhere`). If a moved service is not confirmed ready in time (or a remote host faults during the wait), the command exits 1 with `drained <name>, but <project>/<env>/<app> role <role> is not confirmed ready elsewhere after <timeout>` (with the server fault appended after `; `) and leaves the node drained.
+- **`kedgr server activate NAME`** sets a drained node's availability back to `active` (`activated <name>`). If the node is not drained, it prints `<name> is not drained` and exits 0.
+- **`kedgr server remove NAME`** removes a `down` or left node from Swarm and unregisters it from the agent (restarting `kedgr.service` once). It refuses the agent's own server, a ready node (`<name> is ready; drain it and stop it, or use setup --leave`), any applied app placed on `NAME` (`app <project>/<env>/<app> is placed on <name>; move it first`), any applied app with data that names no server, and any app whose kept volumes remain on `NAME` (`app <project>/<env>/<app> kept its data on <name>; remove its volumes or deploy it there first`). To remove a running server cleanly, drain it first, stop the server, and then run `kedgr server remove`.
 
 #### Logs
 
@@ -1635,13 +2062,21 @@ Kedgr reads logs straight from Docker and stores none. Anything that looks like 
 #### Server and Docker numbers
 
 ```bash
-kedgr stats -e prod            # one sample
-kedgr stats -e prod --watch    # a live stream, Ctrl-C to stop
-kedgr stats -e prod --since 5m # the last 5 minutes (at most 1h)
+kedgr stats -e prod                # one sample
+kedgr stats -e prod --server api1  # one server's host and containers
+kedgr stats -e prod --watch        # a live stream, Ctrl-C to stop
+kedgr stats -e prod --since 5m     # the last 5 minutes (at most 1h)
 kedgr df    -e prod
+kedgr df    -e prod --server api1  # disk space and Docker usage on api1
 ```
 
-`stats` shows CPU, memory, swap, load, network and disk I/O for the server, and CPU, memory against limit, block and network I/O and restarts for each container. The agent samples every 10 seconds and keeps the last hour in memory. `df` shows disk space per mount and what Docker's images, containers, volumes and build cache use. Both commands include each mount's total and free inode counts as `inodes_total` and `inodes_free`, including zero values.
+`stats` shows CPU usage and temperature, the number of cores, uptime, memory, swap, load, network and disk I/O for the server, and CPU, memory against limit, block I/O and network I/O for each container. Servers without a CPU temperature sensor, including most virtual machines, show no temperature. The agent samples every 10 seconds and keeps the last hour in memory.
+
+In text output, each container of a current sample also shows `uptime`, `health` and `restarts`, read from the app inventory. Uptime is computed with this machine's clock (a start time ahead of this clock shows `0s`). These values appear for replicas of the apps this environment manages, the same apps `ps` lists; any other container shows `-`, including a workload that only `ps --all` lists. Against an older agent without ownership metadata, they appear for every listed workload, as `ps` then lists everything. A Swarm replica shows `-` for `restarts`, because Swarm replaces a failed task with a new container. A replica with no health check shows `no check`. If the app inventory cannot be read, `stats` still prints the metrics with `-` in all three values and a note on standard error.
+
+`--since` without `--watch` prints stored samples and leaves out `uptime`, `health` and `restarts`. When both `--watch` and `--since` are given, `--watch` wins and prints a live stream with the three values. `--json` prints the raw metrics samples without those three fields: a script can read `health`, `restart_count` and `started_at` from `ps --json` and match each replica's `container_id` to the sample's `id`.
+
+`df` shows disk space per mount and what Docker's images, containers, volumes and build cache use. Both commands accept `--server NAME` to read one server of the cluster (failing with `unknown server` when that name is not in the cluster) and include each mount's total and free inode counts as `inodes_total` and `inodes_free`, including zero values.
 
 #### History
 
@@ -1873,6 +2308,7 @@ The operation id of the one that holds the lock is in `kedgr lock status`. `canc
 | Running a pre-deploy command | Stops the command's container, then stops. The deploy ends `failed`. |
 | Running a migration | Refused: `a migration is running`. The schema may be half changed. Try again when the migration is over. |
 | Waiting for the new version to become healthy | Puts the previous version back, as a failed rollout does. The deploy ends `rolled_back`. A migration that already ran stays applied. |
+| Rolling back a connector between fixed replicas and `every_server`, after replacement begins | Refused: `the connector is being replaced`. The old service is being removed and recreated. |
 | After traffic switched (publishing routes, post-deploy commands) | Refused: `the deploy already switched traffic`. The deploy is done in every way that matters. |
 
 Every operation has one **point of no return**. Before it, a cancel wins; after it, the cancel is refused with the reason, and nothing changes. Kedgr records the point with the operation, so the answer never depends on timing: if a cancel and the point meet, one of them comes first and the other sees it.
@@ -1898,7 +2334,7 @@ A new version can fail for reasons only its own output explains: a missing setti
    diagnostics: kedgr diagnostics <operation id> -e prod --project <project>
    ```
 
-   Other reasons read `role web: container never became healthy (last check: exit 1)`, `pre-deploy command 1 exited with code 3`, `migration apply exited with code 2 (after 3 attempts)` and `pre-deploy backup main-db failed: upload failed`. A reason never carries the app's output, so it is safe in history.
+   The count is `1` for an update of a start-first role with a Docker health check that replaces running tasks (which stops waiting at the first failed start), and `start_attempts` (3 by default) for a first deploy, an update of a role stopped at 0 replicas, a stop-first role or an uptime role. Other reasons read `role web: container never became healthy (last check: exit 1)`, `pre-deploy command 1 exited with code 3`, `migration apply exited with code 2 (after 3 attempts)` and `pre-deploy backup main-db failed: upload failed`. A reason never carries the app's output, so it is safe in history.
 
 2. `history` shows the same reason next to the failed operation.
 
@@ -1967,7 +2403,10 @@ kedgr scale api -e prod --replicas 0 --role web
 
 - `restart` restarts the tasks of an image app, one role at a time (pass `--role` when the app has several). It restarts a Compose app's containers without recreating them (`--role` does not apply to a Compose app).
 - A `restart` of a role at zero is refused. Scale it up first, or deploy.
-- `scale` sets the replica count. It needs `--replicas`, which can be 0 or more, and works only on image apps. `--replicas 0` stops the role: the command returns once its containers have stopped. `scale --replicas N`, or a `deploy`, brings it back. A `deploy` applies the manifest's `replicas`, so the manifest stays the source of truth: change it too if the count should change for good. While a role is at zero, its health checks keep running and fail like any outage, and its alerts are not muted. `ps` shows it at 0 running and 0 desired, and `wait` succeeds at once.
+- `scale` changes only the replica count: replicas that already run keep running, scaling up adds replicas, and scaling down stops the surplus (Swarm picks which ones stop). It needs `--replicas`, which can be 0 or more, and works only on image apps. The command returns once Swarm's managers report the removed replicas stopped; a replica on a server the cluster has lost or removed may still run there. `--replicas 0` stops the role, and `scale --replicas N` or a `deploy` brings it back. A `deploy` applies the manifest's `replicas`, so the manifest stays the source of truth: change it too if the count should change for good. While a role is at zero, its health checks keep running and fail like any outage, and its alerts are not muted. `ps` shows it at 0 running and 0 desired, and `wait` succeeds at once.
+- The first `scale` of a service whose containers do not carry Kedgr's labels yet, such as an adopted service, replaces its replicas once, as a `restart` does, to label them. Later scales keep running replicas.
+- For a service already labelled by Kedgr, a count-only `scale` is refused with `the service's last update is paused; deploy or restart the app before scaling` (or `the service's last rollback is paused; deploy or restart the app before scaling`) when a Swarm update of the service was left paused. A `deploy` or `restart` replaces the tasks and clears that state.
+- On an image role with `every_server: true`, `scale` is refused with `the role runs on every matching server; set placement.per_server in the manifest to change how many run on each server`. On a managed ingress connector with `every_server: true`, `scale ingress` is refused with `the connector runs on every matching server; change its placement instead`. `restart` still restarts either in place.
 
 Both need a `deploy` token and accept `--dry-run`.
 
@@ -2079,7 +2518,10 @@ apps:
 | `replicas` | How many connectors. Two let an update start the new one before the old one stops. | `1` |
 | `tunnel` | The tunnel's name in Cloudflare. | `<project>-<environment>` |
 | `dns` | Whether Kedgr creates DNS records. | `true` |
+| `placement` | Where the connectors run: `server`, `labels`, or `every_server` (with optional `labels`). `every_server: true` runs one connector on each matching server and replaces `replicas`. | any server |
 | `hostnames` (on a role) | Public hostnames that route to that role's `port`. Only on image apps, and the role needs a `port`. | none |
+
+**Placing the connector.** `ingress.cloudflare.placement` controls which servers run the connector: `server` pins it to one named server, `labels` matches servers carrying all of those node labels, and `every_server: true` (with optional `labels`, replacing `replicas` and refusing `server`) deploys the connector in Swarm global mode so one connector runs on each eligible matching server. `kedgr ps` shows the running and desired count across matching servers (for example `2/2 (one per server)`, Swarm's current desired count). Because Swarm cannot switch a service between global and replicated mode in place, switching `ingress.cloudflare.placement` between `every_server: true` and a fixed replica count replaces the connector (removes the old service, waits for its tasks to stop, and creates the new one), which briefly interrupts the tunnel; the plan and dry run report `connector replaced: switching between every_server and a fixed replica count restarts it, so the tunnel is briefly down`. While `every_server: true` is active, `kedgr scale ingress` is refused with `the connector runs on every matching server; change its placement instead`.
 
 Store the token, then apply:
 
@@ -2092,9 +2534,11 @@ kedgr ingress status -e prod
 
 When you set the token, Kedgr prints a link to Cloudflare's form for an account-owned token, with both permissions filled in and the name `kedgr-<project>-<env>`, and reminds you to limit the token to the zones that hold your hostnames. The form needs the Super Administrator role on the account; without that role, create a user token by hand with the same two permissions. Before it stores the token, Kedgr checks that Cloudflare accepts it, that it can read tunnels in the account and, when `dns` is on, that it sees the zone of each hostname. That check only reads, so `ingress apply --dry-run` is still the test of the edit rights. To replace the token later, see [rotating a secret](#rotating-a-secret).
 
-`ingress apply` creates or repairs the tunnel, deploys the connector, and brings every route and DNS record in line with the manifest. Run it once per environment, and again to change the connector's image or replicas. It needs a `deploy` token. `ingress status` shows the tunnel's health as Cloudflare reports it, the connectors, and each hostname with its target and DNS record.
+`ingress apply` creates or repairs the tunnel, deploys the connector, and brings every route and DNS record in line with the manifest. Run it once per environment, and again to change the connector's image, replicas or placement. It needs a `deploy` token. `ingress status` shows the tunnel's health as Cloudflare reports it, the connectors, and each hostname with its target and DNS record.
 
 After that, **`kedgr deploy api` keeps the routes in step**: as the last step of a deploy, once the new version is healthy, it updates that app's routes and DNS records. A new hostname goes live only after the app can answer it. Before it changes anything, the deploy checks that the API token works, each hostname's zone is in the account, and no hostname is taken.
+
+**Deploying before `ingress apply`.** You can deploy an app with `hostnames` before managed ingress is applied, for example before Cloudflare is set up or when a pipeline applies ingress in its own step. The deploy runs, records the release with its hostnames, publishes nothing, and prints `role web: hostnames not published: managed ingress is not applied; run ingress apply`. It exits 0, and `--dry-run` shows the same line under `notes`. For each app with an applied release, the next `ingress apply` publishes the hostnames in the manifest it receives. Until then the app is reachable only on the environment network.
 
 #### What Kedgr creates
 
@@ -2102,7 +2546,7 @@ After that, **`kedgr deploy api` keeps the routes in step**: as the last step of
 | --- | --- |
 | Tunnel | Found by name, or created as a remotely managed tunnel. |
 | Connector | A Swarm service on the shared network, with the tunnel's token as a secret. It shows in `ps` as `ingress`, and `logs` and `restart` work on it. |
-| Routes | One rule per hostname in the tunnel's configuration. A hostname routes to `http://<project>-<environment>-<app>-<role>:<port>`, here `http://todo-prod-api-web:8080`. Swarm spreads requests across healthy replicas. |
+| Routes | One rule per hostname in the tunnel's configuration. A hostname routes to `http://<project>-<environment>-<app>-<role>:<port>`, here `http://todo-prod-api-web:8080`. Swarm balances connections, not requests, across healthy replicas; a client that keeps its connection open, as the connector does, keeps reaching one replica. |
 | DNS | One proxied `CNAME` per hostname, pointing at the tunnel. |
 
 The name `ingress` is reserved: you cannot name an app that.
@@ -2289,7 +2733,7 @@ kedgr diagnostics 4f2c0a8e19b64d37a1c5e90b7d3f6a21 -e prod --project todo
 
 They always run:
 
-- **Disk** and **Docker disk**: bytes warn from 80 percent used and become critical from 90 percent; inodes warn from 95 percent used and become critical when none remain free. The check reports the more severe result, using bytes when both have the same severity. A mount reporting zero total inodes is judged by bytes alone. They cover `/`, the mount that holds Docker's data, and every mount of at least 1 GiB. View these server checks with `kedgr checks --cluster -e prod`; their alerts go to the server channels configured by `kedgr setup --cluster-alerts`, not the environment channels.
+- **Disk** and **Docker disk**: bytes warn from 80 percent used and become critical from 90 percent; inodes warn from 95 percent used and become critical when none remain free. The check reports the more severe result, using bytes when both have the same severity. A mount reporting zero total inodes is judged by bytes alone. They cover `/`, the mount that holds Docker's data, and every mount of at least 1 GiB. The agent's own server keeps `disk:<mount>`; remote servers in a cluster get `disk:<server>:<mount>`. View these server checks with `kedgr checks --cluster -e prod`; their alerts go to the server channels configured by `kedgr setup --cluster-alerts`, not the environment channels.
 - **Memory**: warning below 10 percent available, critical below 5 percent.
 - **Restart loops** of the apps Kedgr manages: three restarts of one replica, or three failed or rejected Swarm tasks, within 10 minutes, or an out-of-memory kill. For ten minutes after the agent first reads the Docker inventory, a role with no issue found is unknown (`watching restarts since agent start`), so an agent restart cannot send a false recovery for a service that is still looping. A role that already shows a loop, task failures or an out-of-memory kill warns at once.
 - **Down**: each role of an image app and each service of a Compose app, named `down:<app>/<role or service>`. It is critical when fewer replicas run and are healthy than the app should run, for two minutes. An image role should run the replicas its service is set to, so a scale to 0 is fine. A Compose service should run the containers it has, so a container that is stopped by hand is down, and so is a service whose containers are gone. A container that runs and is unhealthy is not healthy. The app is named as its restart checks name it: a Compose app by its Compose project. Nothing is judged while a deploy, rollback, restart, scale, remove or ingress change of that app runs, or for two minutes after it ends. The detail says what was seen, for example `0 of 2 replicas running for 2m`, `1 of 2 replicas healthy (1 unhealthy) for 2m` or `exited with code 137 for 2m`. The exit code is read from the status of an exited Compose container; when the status gives none, the detail says `container exited`. A Compose container that exited with code 0 is a finished job, the same notion a Compose deploy accepts a one-shot by: the service does not want it running, so it is neither wanted nor down. For the first two minutes of a shortfall the check is unknown, with `not yet confirmed` in its detail, so an alert is never undone by a short gap.
@@ -2388,7 +2832,7 @@ telemetry:
   headers_secret: OTLP_HEADERS
 ```
 
-Per mount, `kedgr.filesystem.inodes.total` and `kedgr.filesystem.inodes.free` report inode counts with unit `{inode}` and the `system.filesystem.mountpoint` attribute. Mounts reporting zero total inodes have no inode measurements; a counted mount with no free inodes reports zero free.
+Per mount, `kedgr.filesystem.inodes.total` and `kedgr.filesystem.inodes.free` report inode counts with unit `{inode}` and the `system.filesystem.mountpoint` attribute. Mounts reporting zero total inodes have no inode measurements; a counted mount with no free inodes reports zero free. Host metrics include `system.cpu.logical.count` (`{cpu}`), `system.uptime` (`s`), and, when the host has a CPU temperature reading, `hw.temperature` (`Cel`, with `hw.id` set to `cpu`).
 
 `headers_secret` names a secret that holds request headers in the standard `OTEL_EXPORTER_OTLP_HEADERS` form (`name=value,name=value`), for backends that need authorization. The agent runs on the host, so the endpoint must be an address the host can reach, such as a port published on a private address. A Docker service name does not resolve there. `doctor` shows a `telemetry` check.
 
@@ -2599,6 +3043,8 @@ The **key** is what `restore` takes. A backup is listed only when its descriptio
 
 How a run goes: the `before` job runs and must succeed (a run of it already in progress is waited for, but a Compose command that an earlier run left running is not: the backup fails with `preparation failed: previous run may still be running`); the agent reads the volume through a read-only mount and streams a gzip tar to storage while hashing it; only then it writes the description file, records the run and applies retention (`keep: N` deletes all but the `N` newest backups of this job; objects without a description file are never touched). A failed run is recorded with a detail that starts with its step: `preparation failed`, `archive failed`, `command failed`, `upload failed` or `sidecar failed`. A backup of a command runs the command in place of the first two steps.
 
+Volume backups run on the server that holds the volume: the Compose app's server, or the server of the image role that mounts the volume. Because the archive helper runs the agent's own binary, a server whose Docker reports a different CPU architecture from the agent's is refused before any helper image, volume or container is created there, with `server <name> runs a different CPU architecture; backups there are not supported yet` (prefixed with `backup <backup>: ` on `backup run`). A server whose Docker does not report its CPU architecture, or refuses `/version`, is refused with `server <name> did not report its CPU architecture`.
+
 A successful volume backup warns when files change size while the helper reads them. `backup run` prints the count in `detail`, and `backup list` shows it under `CHANGED`. The column is blank when there is no count, including for older backups.
 
 <!-- kedgr-output: backup-run.golden lines=7-7 -->
@@ -2647,6 +3093,8 @@ kedgr restore todo/prod/postgres/todo/main-db/20261116T010000Z-7.tar.gz --into t
 `restore` needs an **`admin`** token. It streams the archive from storage into a **new** Docker volume, preserving permissions and ownership, and compares the SHA-256 and size to the description file. A mismatch fails the operation with `backup checksum mismatch` and removes the volume. A volume that already exists is refused, and so is a key without a description file. `--dry-run` shows what it would restore: the key, the new volume, the backup, app and volume, when it was taken, its size and checksum.
 
 Restore never overwrites a live volume. It always makes a new one, and you decide what to do with it. `backup list` and `restore` read the backups of every app that was ever deployed, even after `kedgr remove`, so backups stay restorable.
+
+A volume restore runs on the server where the target volume belongs now, according to the currently recorded manifest's placement of that app or volume. The same CPU architecture check applies as for backups: a server with another architecture is refused with `server <name> runs a different CPU architecture; backups there are not supported yet`, and one that does not report its CPU architecture is refused with `server <name> did not report its CPU architecture`.
 
 If the agent stops during a restore, the operation ends `interrupted`, and at its next start the agent removes the half-built volume (it carries the label `kedgr.restore-operation=<operation id>`).
 
@@ -2735,7 +3183,7 @@ Recovery starts from the backup's capture time. Anything written after the last 
 
 #### Back up the agent's state
 
-The agent's SQLite file holds its releases, history, audit log, checks and **secrets**. The agent can upload a copy of it daily. That upload is a SQLite snapshot that contains sealed secret values, with a separate metadata sidecar. Secret values stay sealed, and the key file is not uploaded, but SQLite metadata such as operation actors and secret names can still be read without the key. Remote setup's `cli_key` reads the configured key under the existing reader rules. Add this to the prod overlay:
+The agent's SQLite file holds its releases, history, audit log, checks and **secrets**. The agent can upload a copy of it daily. That upload is a SQLite snapshot that contains sealed secret values, with a separate metadata sidecar. Secret values stay sealed, and the key file is not uploaded, but SQLite metadata such as operation actors and secret names can still be read without the key. `kedgr state-restore` needs the key copy whose ID matches the `key_id` in the snapshot's sidecar; after a key rotation that can be an older copy (see [Save three things](#save-three-things)). Add this to the prod overlay:
 
 ```yaml
 state_backup:
@@ -2968,7 +3416,7 @@ Put this in the client's `.mcp.json` (adjust the paths):
 
 The CLI configuration file is the same one as everywhere (`token_env` names the variable). The token comes only from the environment the client runs in; MCP never reads the credential store. Use an agent token made with `kedgr token create --agent` so changes can be held for approval. It is never printed and never in a tool result. `--manifest-dir` (otherwise discovered from the working directory) is where `deploy` reads the manifest and a Compose app's file. The AI agent's `version` for `api` on prod must be a digest.
 
-At startup, the server lists `execute_resource_command` only when `GET whoami` describes an agent token with the `deploy` or `admin` scope. Otherwise the server offers ten read-only tools and prints one line to stderr explaining why. For example, an older agent may produce this line.
+At startup, the server lists `execute_resource_command` only when `GET whoami` describes an agent token with the `deploy` or `admin` scope. Otherwise the server offers eleven read-only tools and prints one line to stderr explaining why. For example, an older agent may produce this line.
 
 ```text
 kedgr mcp offers read tools only: the agent cannot describe the token; it may run an older release (upgrade it with kedgr setup)
@@ -2981,8 +3429,9 @@ The tools:
 | Tool | Same as | Inputs |
 | --- | --- | --- |
 | `list_resources` | `ps --all` | none |
-| `describe_resource` | `describe` | `resource_name` (`image:`, `swarm:` or `compose:` prefix when ambiguous) |
-| `list_console_logs` | `logs` (no follow) | `resource_name`; `role`, `since`, `grep`, `tail` (default 200, at most 1000) |
+| `list_servers` | `server list` | none |
+| `describe_resource` | `describe` | `resource_name` (app key or workload reference name, with `image:`, `swarm:` or `compose:` for the workload behind a shared name) |
+| `list_console_logs` | `logs` (no follow) | `resource_name` (same name forms as `describe_resource`); `role`, `since`, `grep`, `tail` (default 200, at most 1000) |
 | `get_stats` | `stats` and `df` | none |
 | `list_deploys` | `history` | `resource_name` |
 | `get_deploy_diagnostics` | `diagnostics` | `operation_id` (needs a `deploy` token) |
@@ -2992,7 +3441,7 @@ The tools:
 | `list_approvals` | `approvals --all` | none |
 | `execute_resource_command` | `deploy`, `rollback`, `restart`, `backup run`, `restore` | see below |
 
-`execute_resource_command` takes `command` (one of `deploy`, `rollback`, `restart`, `backup_run`, `restore`) and the fields that command needs: `resource_name`, `version`, `to` (a release id), `role`, `backup_name`, `backup_key`, `into_volume`, `dry_run`, `request_id`. A field that does not belong to the command, or a missing one, is a tool error before anything reaches the agent. The ten read tools carry read-only MCP annotations. When offered, this tool carries a destructive annotation.
+`execute_resource_command` takes `command` (one of `deploy`, `rollback`, `restart`, `backup_run`, `restore`) and the fields that command needs: `resource_name`, `version`, `to` (a release id), `role`, `backup_name`, `backup_key`, `into_volume`, `dry_run`, `request_id`. A field that does not belong to the command, or a missing one, is a tool error before anything reaches the agent. The eleven read tools carry read-only MCP annotations. When offered, this tool carries a destructive annotation.
 
 Its result is one of:
 
@@ -3036,9 +3485,9 @@ The header shows the environment, a badge when it is protected, and the host. Fo
 
 | Tab | What it shows |
 | --- | --- |
-| **Apps** | Managed apps appear by default; `a` toggles all visible workloads. The scope is shared with the Logs picker, and the pane title shows it. App is the managed key or the Docker name for an unmanaged workload; the wide table also shows Docker name, kind, roles, replicas (running/desired), health (`●` healthy, `◐` starting, `✖` unhealthy, `○` none), version and backup age. `/` filters by app or Docker name. `enter` opens details with the full service names or Compose project, replicas, deploys, jobs and backups. Scroll to see long names at narrow widths. `l` follows logs. Older agents without ownership metadata show all workloads. |
-| **Logs** | A picker of apps shares the Apps scope; `a` toggles managed apps and all visible workloads in the picker. Selecting an app follows its logs: the last 200 lines and what comes, with time, source (role and the first 6 characters of the container id, such as `web.f77449`) and stream (stderr is tinted). `f` pauses and resumes following. `p` shows one replica's lines, then the next one's, then all of them. The pane shows up to the first 2 KiB of each message's sanitized text, followed by `…[truncated]` if it cuts the text. `/` greps the full retained message with a regular expression (smart case) over the last 5,000 lines. To copy the full retained text, use `kedgr logs <app> --json`. A dropped stream reconnects by itself. |
-| **Server** | Meters for CPU, memory, swap and every mount, load, network and disk traffic, a CPU sparkline, Docker's disk usage, and containers sorted by CPU. |
+| **Apps** | Managed apps appear by default; `a` toggles all visible workloads. The scope is shared with the Logs picker, and the pane title shows it. App is the managed key or the Docker name for an unmanaged workload; the wide table also shows Docker name, kind, roles, replicas (running/desired), health (`●` healthy, `◐` starting, `✖` unhealthy, `○` none; when an app lists more than one replica, the displayed state is a known health rather than `none`, and at least one listed replica is in that state, it shows the count, such as `✖ 1/3 unhealthy`), version and backup age. `/` filters by app or Docker name. `enter` opens details with the full service names or Compose project, replicas (including each running replica's uptime, such as `up 3h`), jobs and backups. When the agent reports ownership, deploy history appears only for managed apps. When the agent marks a workload unmanaged, `R` and `b` show the status note `restart and roll back act only on apps Kedgr deploys`. Scroll to see long names at narrow widths. `l` follows logs. Older agents without ownership metadata show all workloads and use their Docker names for history and actions. |
+| **Logs** | The picker shares the Apps scope, uses the same names as Apps and shows the same multi-replica health count. It shows the Compose project when it differs from the app label and accepts either name in its filter. `a` toggles managed apps and all visible workloads in the picker. Selecting an app follows its logs: the last 200 lines and what comes, with time, source (role and the first 6 characters of the container id, such as `web.f77449`) and stream (stderr is tinted). `f` pauses and resumes following. `p` shows one replica's lines, then the next one's, then all of them. The pane shows up to the first 2 KiB of each message's sanitized text, followed by `…[truncated]` if it cuts the text. `/` greps the full retained message with a regular expression (smart case) over the last 5,000 lines. To copy the full retained text, use `kedgr logs <app> --json`. A dropped stream reconnects by itself. |
+| **Server** | In a cluster of two or more servers, a server list from `GET servers` (name, role, state, availability, node and tasks): move the cursor to select a server and view its meters from `stats?server=` and disk usage from `df?server=` (there is no drain action). Below it (or full-height on one server): meters for CPU, memory, swap and every mount, load, network and disk traffic, a CPU sparkline, Docker's disk usage, and containers sorted by CPU. Each container row shows uptime (from this machine's clock), health (`○ no check` when there is no health check) and restarts (`-` for Swarm replicas) after the name for apps this environment manages; other containers show `-` (an older agent without ownership metadata shows values for every listed workload). On a narrow terminal the metrics columns drop from the right: block I/O first, then network, memory and CPU. |
 | **Approvals** | The changes AI agents asked for, those that wait first, with who asked and the time left. `enter` shows the request and its plan, and a countdown. |
 
 The status line shows the connection (`agent unreachable — retrying in 4s` when the agent cannot be reached, keeping the last data on screen), the deploy lock, the oldest successful backup, the pending approvals and the age of the data. `?` shows every key.
@@ -3052,8 +3501,8 @@ The status line shows the connection (`agent unreachable — retrying in 4s` whe
 | `f` | Follow logs on or off |
 | `p` | In the logs, show one replica's lines, then the next, then all |
 | `l` | Logs of the selected app |
-| `R` | Restart the selected app (a role picker first when an image app has several roles) |
-| `b` | Roll back the selected app (a picker of the earlier successful releases first) |
+| `R` | Restart the selected managed app (a role picker first when an image app has several roles) |
+| `b` | Roll back the selected managed app (a picker of the earlier successful releases first) |
 | `a`, `x` | Approve, reject the selected pending request on the Approvals tab |
 | `r` | Refresh now |
 | `?` | Help |
@@ -3208,7 +3657,7 @@ The order:
 
    ```bash
    kedgr setup -e prod --host ops@192.168.50.5 --listen 192.168.50.5:7710 \
-     --key-file ~/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key --config ~/.config/kedgr/config.json
+     --key-file ~/.kedgr/keys/kedgr.todo.prod.91c0aa11bb22cc33.key
    ```
 
    Automatic remote setup wraps the key for the `cli_key` download. This rebuild's `--key-file` path is different: setup sends the key bytes themselves over SSH. On the server your login user stages them in a private folder in the memory-backed `/dev/shm`, and setup removes the folder when the step ends. sudo never receives the key on its input, so a sudo that records input (`log_input`) does not record it.
@@ -3234,6 +3683,380 @@ Volumes come back **separately** from the agent's state, with `kedgr restore`. C
 
 Practise this on a test server before you need it.
 
+#### Move a Berthy server to Kedgr without a state snapshot
+
+Use this procedure to move a Berthy v1.0.1 server to Kedgr when an environment has no `state_backup` snapshot. If the environment has a snapshot in object storage, follow the snapshot path in the [v2.0.0 release notes](https://github.com/fredimachado/kedgr/releases/tag/v2.0.0) and [step 15 above](#step-15-rebuild-a-server) instead.
+
+**Before you start.** Find each hosted environment's saved 32-byte encryption key copy for `kedgr setup --key-file`. Berthy v1.0.1 saved remote copies in `~/.berthy/keys/` (`%USERPROFILE%\.berthy\keys\` on Windows) as `berthy.<project>.<environment>.<key-id>.key` and stored the server copy at `/var/lib/berthy/environments/<project>/<environment>/key`. Kedgr keeps the same 32-byte key format and key ID, stores the server copy at `/var/lib/kedgr/environments/<project>/<environment>/key`, and saves remote copies in `~/.kedgr/keys/` (`%USERPROFILE%\.kedgr\keys\` on Windows) as `kedgr.<project>.<environment>.<key-id>.key`. You can pass the saved `berthy.<project>.<environment>.<key-id>.key` file directly to `--key-file`. A successful setup does not guarantee a new copy under `~/.kedgr/keys/`: read the `cli_key` step result for the saved path, and keep the original Berthy key copy if `cli_key` reports `not saved`. Rename your repository's manifest files from `berthy.yml` / `berthy.<env>.yml` to `kedgr.yml` / `kedgr.<env>.yml` (and any other repository renames from the v2.0.0 release notes) before running setup.
+
+1. **Stop and disable `berthy.service` on the server.**
+
+   ```bash
+   sudo systemctl disable --now berthy.service
+   ```
+
+   Berthy v1.0.1 installed `/etc/systemd/system/berthy.service`. Stopping the agent leaves running apps, volumes, the overlay network and the tunnel connector running. Stop `berthy.service` before copying any state file: the agent opens `state.db` in SQLite WAL mode (`PRAGMA journal_mode=WAL`), and copying an open database can leave an inconsistent copy.
+
+2. **Copy each environment's `state.db`, and the cluster state and key, as `root`.**
+
+   Each destination must be fresh so a retry never overwrites live Kedgr state or resets its ownership:
+
+   ```bash
+   sudo sh -eu -c '
+     dst=/var/lib/kedgr/environments/<project>/<environment>/state
+     if test -e "$dst"; then
+       echo "destination $dst already exists; refusing to overwrite it" >&2
+       exit 1
+     fi
+     install -d -o root -g root -m 0700 "$dst"
+     install -o root -g root -m 0600 \
+       /var/lib/berthy/environments/<project>/<environment>/state/state.db \
+       "$dst/state.db"
+   '
+   ```
+
+   Repeat for every environment hosted on the server that has not moved yet. If you are retrying after a partial run (for example, setup succeeded for the first environment and failed for the second), check which environments have already moved before copying anything: an already-moved environment already has its state directory under `/var/lib/kedgr/environments/<project>/<environment>/state` (check as root) and answers `kedgr doctor -e <env>`. Leave those environments alone and copy only the ones that have not moved.
+
+   **Server-wide cluster state and key.** Berthy v1.0.1 also keeps server-wide cluster state and its own 32-byte key at `/var/lib/berthy/cluster/state/state.db` and `/var/lib/berthy/cluster/key` (holding server monitor check history and encrypted server alert credentials). Kedgr stores them at `/var/lib/kedgr/cluster/state/state.db` and `/var/lib/kedgr/cluster/key`. Before the first `kedgr setup`, if `/var/lib/berthy/cluster/state/state.db` and `/var/lib/berthy/cluster/key` exist, copy **both** into a fresh `/var/lib/kedgr/cluster` as root-owned mode `0600` files:
+
+   ```bash
+   sudo sh -eu -c '
+     dst=/var/lib/kedgr/cluster
+     if test -e "$dst"; then
+       echo "destination $dst already exists; refusing to overwrite it" >&2
+       exit 1
+     fi
+     install -d -o root -g root -m 0700 "$dst" "$dst/state"
+     install -o root -g root -m 0600 /var/lib/berthy/cluster/key "$dst/key"
+     install -o root -g root -m 0600 /var/lib/berthy/cluster/state/state.db "$dst/state/state.db"
+   '
+   ```
+
+   During `kedgr setup`, `keyPreparation` checks that `/var/lib/kedgr/cluster/key` is 32 bytes (if `cluster/state/state.db` is present without `cluster/key`, setup stops with `/var/lib/kedgr/cluster/state has state but no key: restore the matching cluster key at /var/lib/kedgr/cluster/key`), keeps that key instead of generating a new one, and hands the root-owned cluster directories, `state.db` and `key` to `kedgr`.
+
+   Every copied `state.db` **must** be owned by `root` and be a regular file with mode `0600` (one link; do not preserve the `berthy` owner with `cp -p` or `cp -a`, and do not hard-link or symlink it). During `kedgr setup`, `keyPreparation` repairs root-owned state directories and hands root-owned files inside them to the `kedgr` user, and leaves files owned by any other user alone — a copy that kept the `berthy` owner would stay unreadable to `kedgr`. When the agent starts, it also refuses any state file that is not a private `0600` regular file owned by `kedgr` with a single link.
+
+   **SQLite WAL files.** After a clean stop of `berthy.service`, SQLite checkpoints the WAL and removes `state.db-wal` and `state.db-shm`, leaving `state.db` alone. Check both `/var/lib/berthy/environments/<project>/<environment>/state/` and `/var/lib/berthy/cluster/state/` after stopping `berthy.service`. If `state.db-wal` or `state.db-shm` is still there, do not leave them behind (dropping a non-empty WAL can lose committed writes): copy them beside `state.db` with the same `root:root` owner and `0600` mode, or stop and find out why `berthy.service` did not close cleanly. The end-to-end test harness rehearses copying `state.db`, `state.db-wal` and `state.db-shm` after a `SIGKILL` stop, though that case has not been run by hand on a live server.
+
+3. **Run `kedgr setup` once per environment, and restore server alert destinations if configured.** From each environment's repository directory:
+
+   ```bash
+   kedgr setup -e <env> --key-file ~/.berthy/keys/berthy.<project>.<env>.<key-id>.key
+   ```
+
+   When the manifest has a `servers` block (one server, or a cluster with `agent: true`), setup reads the SSH target from `servers` and, on the first environment before `/etc/kedgr/agent.json` exists, uses `--listen` if given, else the server's `kedgr_address`, else its `address`, on port `7710`. If an environment's manifest has **no `servers` block**, pass `--host USER@SERVER` (and `--project <project>` if there is no `kedgr.yml` in the directory). On the **first** environment set up on the server (when `/etc/kedgr/agent.json` does not exist yet), if `--host` matches no listed server's `ssh` or the selected entry has no `address`, pass `--listen ADDRESS:PORT` too. Later environments on the same server reuse the `listen` address already in `/etc/kedgr/agent.json`, so only `--host` is needed when their manifest has no `servers` block.
+
+   Setup installs the saved key, hands the root-owned environment and cluster state to `kedgr`, writes `/etc/kedgr/agent.json` (with a new first admin token, as in the snapshot path above), starts `kedgr.service` and tries to save a Kedgr key copy under `~/.kedgr/keys/`. Check the `cli_key` step output: on success it prints `saved a copy of the encryption key in <path>` (or `the copy of the encryption key is in <path>`); if it prints `not saved: <reason>; run setup again once that is fixed` (for example because `~/.kedgr/keys` failed privacy checks), keep the original Berthy key copy and follow setup's next step to fix it and rerun setup.
+
+   **Server alert destinations in `/etc/berthy/agent.json`.** `kedgr setup` never reads `/etc/berthy/agent.json`, so any `cluster.alerts` block (`reminder`, `telegram` with `chat_id` and `bot_token_secret`, `webhook` with `url_secret` and optional `headers_secret`) is not carried into `/etc/kedgr/agent.json` automatically. If `/etc/berthy/agent.json` had a `cluster.alerts` block, write those same destination settings into a YAML file (see [The other setup options](#the-other-setup-options)) and apply them with `kedgr setup --cluster-alerts FILE` (on the first setup or a follow-up run). When you copied the cluster state and key in step 2, the secret values named by those channels are already in `/var/lib/kedgr/cluster/state/state.db`; you only need `kedgr setup --cluster-secret NAME` if you did not copy cluster state or want to replace a credential.
+
+   Check each environment with `kedgr doctor -e <env>` and `kedgr ps -e <env>`: your apps, release history, secrets, audit log, API tokens from `token create`, scheduled jobs, backups and checks come back. Before you remove anything, list the channels in the `cluster.alerts` block of `/etc/berthy/agent.json` (`telegram`, `webhook`). For **each** of them, `kedgr doctor -e <env>` must show its check (`cluster_telegram`, `cluster_webhook`) as OK. A channel you left out of the new file has no check at all, so a missing row means it was not restored.
+
+4. **Compare the current manifest with each applied release, then redeploy each app and run `kedgr ingress apply`.**
+
+   **Expect `drift:<app>` warnings until each app is redeployed.** Services Berthy deployed keep their `berthy.*` service and container labels (`berthy.app`, `berthy.environment`, `berthy.operation`, `berthy.project`, `berthy.role`) until Kedgr redeploys them. Kedgr's drift check ignores only `kedgr.*` labels, so `drift:<app>` warns in `kedgr checks`, `kedgr doctor` and `kedgr describe <app>` for each `berthy.*` label until the app is redeployed:
+
+   ```text
+   <app>/<role>: service label berthy.<key> "<value>", release says none
+   <app>/<role>: container label berthy.<key> "<value>", release says none
+   ```
+
+   Redeploying each app replaces those labels with `kedgr.*` and clears the warning.
+
+   **Redeploying uses the current manifest.** `kedgr deploy` always sends the manifest in your current checkout, not the manifest stored with the applied release. If the manifest changed after the running release was deployed, distinguish two kinds of commands inside the image:
+
+   - **Commands run during the deploy itself** (`migrations`, `hooks` under `pre_deploy` and `post_deploy`, and a job named in the `before` of a volume backup that a `pre_deploy` or `post_deploy` hook runs (see [The pre-deploy backup](#the-pre-deploy-backup))): redeploying the running digest runs those commands against the old image during the rollout. If that image does not implement the command (for example, it ignores the arguments and starts its web server instead), the deploy holds the deploy lock until the command times out (for example `schema version command timed out` or `migration apply timed out`).
+   - **Jobs invoked only on a schedule or on demand** (`jobs` not called by a deploy backup hook): these do not run during the deploy itself, so an incompatible job command lets the deploy finish and then fails later when the schedule fires or someone runs `kedgr job run`.
+
+   Compare your current manifest with each applied release before redeploying. `kedgr history <app>`, `kedgr describe <app>` and `kedgr config show` do not print the applied release's stored manifest (`history` shows release IDs, digests, tags, commits and schema versions; `describe` shows live roles, images, jobs, backups and drift; `config show` prints only the local checkout's merged manifest). Instead, run a dry-run field diff:
+
+   ```bash
+   kedgr deploy -e <env> --dry-run --diff
+   ```
+
+   Without an app name, `kedgr deploy` keeps each image app's running digest and compares the current manifest against the applied release field by field — including `migrations`, `hooks`, `jobs`, `backups`, `probes`, roles and environment. For a single image app, pass its running digest from `kedgr history <app> -e <env>`:
+
+   ```bash
+   kedgr deploy <app> -e <env> --version <digest> --dry-run --diff
+   ```
+
+   If the diff adds or changes `migrations`, `hooks`, `jobs` or other commands that the running image does not support, either deploy a newer image that supports them or recover the compatible manifest contents before redeploying. Do not simply check out the commit recorded in `kedgr history <app> -e <env>` and deploy: a Berthy-era commit restores the old `berthy.yml` / `berthy.<env>.yml` filenames, and a release marked `(modified)` cannot be reconstructed from its commit alone. Use that commit as a starting point to recover the compatible manifest contents, apply the Kedgr filename changes (`kedgr.yml` / `kedgr.<env>.yml`), and run `kedgr deploy ... --dry-run --diff` again before redeploying. Once each app is redeployed, run `kedgr ingress apply -e <env>` if the environment uses managed ingress.
+
+**Afterwards.** Leave Berthy's files on the server — including `/etc/berthy` and `/var/lib/berthy` — until every hosted environment answers under Kedgr (`kedgr doctor` and `kedgr ps` pass), every app has been redeployed, jobs, backups and checks have resumed, and every channel listed in `/etc/berthy/agent.json`'s `cluster.alerts` block shows its own OK check in `kedgr doctor` as checked in step 3 (and `kedgr checks --cluster` answers). Never delete `/etc/berthy` or `/var/lib/berthy` before the move and every configured server alert channel are verified. Once everything runs under Kedgr, you can remove the old Berthy install on the server:
+
+- `/usr/local/bin/berthy` (and `/usr/local/bin/berthy.prev` or `/usr/local/bin/berthy.setup-probe` if present),
+- `/etc/systemd/system/berthy.service` (then run `sudo systemctl daemon-reload`),
+- `/etc/berthy`,
+- `/var/lib/berthy`,
+- and, if nothing else uses it, the `berthy` system user (`sudo userdel berthy`).
+
+**Rehearsal status.** The end-to-end test harness (`test/e2e/scenarios/98-pre-rename-data.sh`) rehearses the core environment copy steps against a real Berthy v1.0.1 agent and the current Kedgr agent: stopping v1.0.1 cleanly (`SIGTERM`, confirming `state.db-wal` and `state.db-shm` are absent), copying `state.db` alone as a fresh `0600` file, starting the current agent on it, and verifying the persisted read token, the deployed app, `berthy.*` label drift clearing on redeploy, refusal of the old config-only token, and secret deployment; and stopping v1.0.1 with `SIGKILL` (confirming a non-empty `state.db-wal` and `state.db-shm` stay), copying all three files as fresh `0600` files, starting the current agent against a Berthy-labelled workload, and verifying the recovered last writes, managed app, `berthy.*` label drift clearing on redeploy, old-token refusal, and secret deployment. Stopping and disabling `berthy.service`, the root-owned environment `state.db` copy (and `keyPreparation`'s `root`-to-`kedgr` hand-off), and running `kedgr setup` per environment were run once by hand on 2026-12-07 on a server hosting two environments (neither with `state_backup`), moving from Berthy v1.0.1 to Kedgr v2.0.0. Copying the cluster state and key, and restoring the server alert destinations, were checked against the code only; neither the end-to-end test harness nor the 2026-12-07 hand-run covered them.
+
+#### Move an environment to another server
+
+When the old server still runs, `kedgr migrate` moves an environment to another server in one command. A `--host` matching exactly one listed server's `ssh` uses that server's name, default listen address and Swarm address, just like `--server`. Matching is byte for byte, without alias, DNS or user normalization. Duplicate matches are refused with exit 2 and the matching keys; use `--server` to choose. Name matching and ambiguity checks also apply to `--abort` and `--cleanup`. Abort reads the installed agent's listen address for its discard probe, even when it differs from the manifest defaults. An unmatched `--host` keeps its usual behavior. Use the same `--host` or `--server` and `--listen` you would give `kedgr setup` for the new server:
+
+```bash
+kedgr migrate -e prod --host ops@192.168.50.6 --listen 192.168.50.6:7710 --dry-run
+kedgr migrate -e prod --host ops@192.168.50.6 --listen 192.168.50.6:7710
+```
+
+The CLI configuration must name the old server's agent by IP address, and the command needs the environment's `admin` token and the saved key copy from step 1. Like `setup`, it uses your own `ssh` to prepare the new server.
+
+It moves an environment whose cluster has one server. In a cluster of several servers, each step of a move is refused with `kedgr migrate moves an environment whose cluster has one server` before it changes anything. This holds for a move that began while the cluster had one server too.
+
+**What moves.** The agent's state (history, releases, settings, secrets and the audit log), the encryption key, every token (the ones in the state and the ones in the old server's `agent.json`, with their scopes, expiry and revocation), and each volume the apps use that passes two checks on the volume itself. First, this environment created it, which one of three marks on the volume shows. Its Compose project label (`com.docker.compose.project`) names the Compose project of one of the environment's Compose apps. Or it has no Compose project label and its name is the one Kedgr derives for a volume an image app's release declares; a volume of that name that a Compose project outside the environment created stays. Or it carries the environment's own `kedgr.project` and `kedgr.environment` labels, as a restore writes them. Second, it holds its own data: the `local` driver, with no `device` option and no `o` option that contains `bind`, such as `bind` or `rbind`. What a Compose file declares does not decide it: a volume that one of the environment's Compose apps created and another uses as `external: true` passes, and moves once. The copies go through your machine. The new server pulls each image by the digest that ran on the old server, so it starts the same releases. A Compose service starts from the exact image it ran before, even if its tag has since moved. A service that had no container on the old server, such as a one-shot that exited and was pruned, or one scaled to 0, stays without one until the next deploy.
+
+**What does not move.** A volume that fails either check stays on the old server, and `--cleanup` leaves it there too. Bind mounts, anything you set up on the server by hand (users, firewall, VPN, cron), and the backups in object storage stay where they are as well. Run `--dry-run` first: its `volumes to copy` line names each volume that moves, and a line `volume <name> stays on the old server: <reason>` names each one that does not, with its reason: `created outside this environment` when no mark shows the environment created it, `bind-backed` for a `device` option or a `bind` mount option, `driver <name>` for another driver, or `driver` alone when the driver's name is not one Docker gives a volume plugin. The dry run is how to check a particular volume. The new server starts without containers of its own and gets the apps' containers from the move.
+
+**Downtime.** The apps are down from the moment the old server stops them until they are healthy on the new server. There is no read-only phase.
+
+**The steps.** `migrate` probes and prepares the new server, stops the apps on the old one (`park`), copies the state and the volumes, pulls the images, and checks that the new server holds a complete, verified copy. Only then does the old server hand the environment over (`retire`). The new server takes over, starts the same releases, records that the move finished, and the CLI configuration is pointed at it. On a terminal, the progress line names the current step and shows the volume and its place in the list during copies (`volumes: copying <volume> (2 of 3)`), with the duration at the end of each finished step line. The output ends with the next steps; when the move restarted a stateful Compose app, it also prints `if kedgr doctor reports drift for a stateful Compose app after the move, deploy it once with --allow-recreate`.
+
+**The fence is the retire.** A failure before it starts the apps on the old server again from its local images, removes the volumes the new server imported, and leaves the CLI configuration pointing at the old server: the output says `the move stopped; the environment runs on the old server again`. The new server keeps its stopped copy, which is the moved state, the environment's key and its running agent, so the next `kedgr migrate` can retry; the output then also says `the new server keeps this move's stopped copy and the environment's key for a retry; kedgr migrate --cleanup with the new server's --host or --server removes it`. If you will not retry against that server, run `kedgr migrate --cleanup` with its `--host` or `--server`; it first checks with the old server that the move was given up. After the retire the move only goes forward: run `kedgr migrate` again with the same flags to finish it. It picks up where it stopped. Never deploy to finish a move.
+
+**`--dry-run`** shows where a move stands and what the next run would do, and changes nothing on either server. Before it stops the apps, a new move checks that the new server holds no volume with the name of one it would copy, other than a volume an earlier attempt of this move imported there and that the move discards first. If it does, the dry run and the move both stop at `decide` and print `volume <name> exists on the new server and was not created by this move: remove it by hand if it holds nothing you need` for each one, and nothing is stopped. A new server without Docker holds no volumes, so the check passes. If Docker is installed but not running, or the new server's `kedgr` is older than this release, the dry run says it could not check, and the move checks once it has prepared the server. **`--abort`** starts the old server's apps again before the retire, and removes the volumes the new server imported, if it can reach it; the stopped copy stays there until `--cleanup` removes it. After the retire there is nothing to abort.
+
+**Until the move finishes**, the new server refuses deploys, rollbacks, restarts, scaling, removal, adoption and secret changes with `this environment is arriving from another server; finish it with kedgr migrate`. `exec`, `run`, jobs, backups and key rotation wait as well, so scheduled jobs and backups on the new server fail until the move finishes. The old server refuses changes once it has handed over (`the environment moved to another server`). If an app cannot start on the new server after the retire, fix the cause outside the environment (host resources, a port held by something else, DNS) and run `kedgr migrate` again.
+
+**If the old server is lost after the retire**, point the environment's entry at the new server and run `migrate` again, without `--host`. The entry must name the new server by the address the move recorded for it, the `--listen` you gave the move, as an IP address:
+
+```bash
+kedgr context add --project todo -e prod --url "http://192.168.50.6:7710" --token-env KEDGR_TODO_PROD_TOKEN
+kedgr migrate -e prod
+```
+
+The run needs the environment's `admin` token. The move carried the tokens, so the token you used with the old server works on the new one. The CLI reads the variable the entry names (`--token-env`) first. The credential store files a token under the entry's URL as well as its project, environment and variable, so a token saved for the old server's URL is not found under the new one. Set the variable to the token, or add `--save-token` to the `context add` above and give it the token when it asks.
+
+What the run does depends on the copy the new server holds:
+
+- **It has taken over and the move has not finished.** `migrate` asks the new server to take over (`activate`) right after the retire. The run starts the apps on the new server, finishes the move there, and says `the move finished on this server; the old server was not told, so its stopped copy stays there until you remove it by hand`. An entry that reaches the new server at another IP address or port is refused with `this copy was moved to a different server; select that server`. An entry that names it by host name is refused as well, because a host name cannot be compared with the recorded address. Use the recorded IP address and port, and do not change the new server's address before this run.
+- **It has not taken over yet.** The run refuses with `the configured server holds a copy that has not taken over yet: finish the move from the old server`. The new server cannot finish this move alone, and it cannot be aborted: only the old server can finish it. Point the entry back at the old server and run `migrate` with the same flags once it is back.
+- **The move has already finished there.** There is nothing left to finish. Without `--host` or `--server` the run stops with its usage error. With the new server's `--host` (or `--server`) and `--listen` it says `the environment is already on the new server`.
+
+**If the old server comes back** after the new server finished the move alone, its stopped copy still waits for the new server's seal, and `--cleanup` refuses it until it has one. Point the entry back at the old server with `context add` and its old URL, and run `migrate` with the same `--host` (or `--server`) and `--listen` you used for the move. It delivers the seal the new server stored, without starting anything, and points the entry at the new server again. Deliver the seal before you start another move from the new server: that move discards the stored seal, and an old server still waiting for it keeps its stopped copy, which `--cleanup` refuses and you must remove by hand. Then run `migrate --cleanup` against the old server.
+
+Do not restore either server from a VM snapshot taken while a move was under way.
+
+**The next deploy** of a Compose app keeps its containers unchanged when the move started each service under its own image reference (either already tagged at that digest or tagged from the pulled digest when the tag was absent locally). Only a service that fell back to a pins override — because the local tag already pointed to another image, the repository differed, the reference could not be retagged, or the environment was moved before this release — shows drift until the next deploy recreates it once; for a stateful Compose app that deploy needs `--allow-recreate` from an admin, once.
+
+**Remove the old copy with `--cleanup`.** Once the new server has taken over and your CLI configuration points at it, run cleanup against the old server:
+
+```bash
+kedgr migrate --cleanup -e prod --host ops@192.168.50.5 --dry-run
+kedgr migrate --cleanup -e prod --host ops@192.168.50.5
+```
+
+It refuses a copy whose move has not finished, and a server your CLI configuration still points at. It first removes the environment's stopped one-off containers. These are the hook, migration and command containers whose labels name this project and environment (`kedgr.project`, `kedgr.environment`) and mark them as one-off (`kedgr.oneoff`). A one-off container that is still running is kept and named. `--dry-run` names the containers it would remove. Cleanup removes only the volumes whose identity matches what the move recorded. A volume replaced since is kept and named with `kept: this volume was replaced after the move`. Then it removes the environment's state, key and now-empty directory under `/var/lib/kedgr/environments/<project>`. It removes the project's directory if it is also empty, with no other environments left in it. When that was the server's last environment, it stops and disables `kedgr.service` and moves `/etc/kedgr/agent.json` aside as `agent.json.retired-<time>`. The images the environment used, any container without the required labels, and the network of an environment whose agent is retired all stay on the old server. When other environments stay, cleanup removes the network if nothing uses it. An interrupted cleanup resumes from its record on the server when run again.
+
+Run the same command against the new server to remove the stopped copy a move left there when it was given up. Cleanup asks the server your CLI configuration points at, which must be the old server the copy came from, whether it gave the move up, and refuses while it still holds that move: `the server this copy was moved from still holds the move: finish it with kedgr migrate, or give it up with kedgr migrate --abort, before cleanup removes this copy`. It removes no container. It removes only the volumes that move imported, then the state and key, and retires the agent when that was the server's last environment. `kedgr setup --remove` refuses a moved copy and names `kedgr migrate --cleanup`.
+
+### Add a second server
+
+> Multi-server cluster setup (`servers.<name>.agent`, `manager`, `labels`, `placement`, and `kedgr server drain|activate|remove`) requires a release newer than v2.2.0 (or a development build from `main`).
+
+One Kedgr agent can manage a Docker Swarm cluster of several Linux servers. One server runs the control agent and is a Swarm manager (`agent: true`). Every other server runs `kedgr node`, a small service that gives the agent access only to Kedgr's own containers, volumes and Compose projects on that server.
+
+#### Declare the cluster in the manifest
+
+> `servers.<name>.kedgr_address` requires a release newer than the current one (or a development build from `main`).
+
+List every server under `servers` in the environment overlay (for example `kedgr.prod.yml`). As soon as `servers` has two or more entries, they form one cluster:
+
+- Exactly one entry must set `agent: true` (`servers: exactly one server sets agent: true in a cluster of several servers`). That server runs the agent and is always a Swarm manager (`manager: true` cannot be combined with `agent: true`).
+- Every entry must set `address` to its private or VPN IP address (`servers.<name>.address: required in a cluster of several servers`). Docker Swarm keeps using `address`.
+- Optional `kedgr_address` is the private or VPN IP Kedgr's own API uses on that server when it differs from `address`. On a joining server, `kedgr node` listens on `<kedgr_address>:7711` and is registered there. On the agent's server, a first install listens on `<kedgr_address>:7710`. Setup does not move an agent that already listens elsewhere; see [Move the agent API to kedgr_address](#move-the-agent-api-to-kedgr_address).
+- Set `manager: true` on any extra server that should join as a Swarm manager instead of a worker. Prefer an odd number of managers (1, 3 or 5); the `swarm_managers` check warns with `an even number of managers does not add fault tolerance` when the count is even, and goes critical if any manager is unreachable.
+- Set `labels` on any server you want to target with `placement.labels` (keys starting with `kedgr.` are reserved; setup always manages `kedgr.server=<name>`).
+
+```yaml
+servers:
+  pg:
+    ssh: ops@192.168.50.5
+    address: 192.168.50.5
+    # kedgr_address: 100.64.0.5   # optional: Kedgr API when it differs from address
+    agent: true
+  api1:
+    ssh: ops@192.168.50.6
+    address: 192.168.50.6
+    labels:
+      tier: api
+  api2:
+    ssh: ops@192.168.50.7
+    address: 192.168.50.7
+    labels:
+      tier: api
+  redis:
+    ssh: ops@192.168.50.8
+    address: 192.168.50.8
+```
+
+Every server needs key-based SSH login to `root` or an account with passwordless `sudo`, and its private IP address already assigned on the host (see [step 1](#log-in-with-a-key-and-sudo-without-a-password)).
+
+#### Firewall ports
+
+Open these ports and allow ESP on the servers' **private addresses only** (never on a public interface). Setup creates an encrypted shared overlay for application traffic between servers. The agent API (`7710/tcp`) and `kedgr node` (`7711/tcp`) still speak plain HTTP on each server's Kedgr address (`kedgr_address` when set, else `address`); use a VPN (such as WireGuard or Tailscale) or an encrypted private network for those APIs.
+
+| Port | Protocol | Between | Purpose |
+| --- | --- | --- | --- |
+| `2377` | TCP | Between managers (and from joining nodes to managers) | Docker Swarm cluster management |
+| `7946` | TCP and UDP | Between all cluster servers | Docker Swarm node discovery and gossip |
+| `4789` | UDP | Between all cluster servers | Docker Swarm overlay network (VXLAN) |
+| No port | ESP (IP protocol 50) | Between all cluster servers | Encrypted overlay traffic |
+| `7711` | TCP | From the agent's server to each other server only | `kedgr node` API, on whichever address the node API uses (`kedgr_address` when set, else `address`) |
+
+Keep `7710/tcp` open on whichever address the agent API uses on the agent's server (`kedgr_address` when set, else `address`) for your CLI and CI, as on a single server.
+
+#### Encrypt an existing shared network
+
+A cluster set up with this release gets an encrypted shared network. Setup keeps an existing unencrypted network; `kedgr doctor` warns about it on a cluster of more than one server. Docker cannot switch a network to encrypted in place, and Kedgr has no command for it. On one server, container traffic never leaves the machine, so overlay encryption does not matter there. To get an encrypted shared network on a cluster, set the cluster up again from scratch. For a one-server cluster with an unencrypted network, do this before a second server joins.
+
+Containers on a default encrypted overlay have an interface MTU of 1424 bytes, instead of 1450 on a plain overlay, so a full-sized packet crosses a 1500-byte underlay as a 1500-byte ESP packet without fragmentation.
+
+For jumbo frames, create the attachable overlay by hand before setup with `--opt encrypted --opt com.docker.network.driver.mtu=<underlay MTU>`. The option is the underlay budget: Docker gives containers that budget minus 76 bytes, rounded down to a multiple of 4 (8924 for a 9000-byte underlay). Setup adopts the network, and `preflight` requires every joining server's underlay MTU to be at least the option. No jumbo-frame throughput gain has been measured; Kedgr adds no jumbo-frame setting.
+
+#### Move the agent API to kedgr_address
+
+One agent has one listen address. It may host several environments and projects. Moving that listen address covers every hosted environment.
+
+Setup does not move an agent that already listens elsewhere. When the manifest sets `kedgr_address` and the agent still listens on another address, `check` fails with:
+
+`the agent listens on <listen>, not on the manifest's kedgr_address <ip>: setup does not move the agent; see "Move the agent API to kedgr_address" in the user guide`
+
+When the manifest gives only `address` and the agent listens elsewhere, `check` fails with:
+
+`the agent listens on <listen>, not on the manifest's address <ip>: correct the server's address in the manifest, or set kedgr_address when the agent listens on another address than Docker Swarm uses`
+
+To move the agent API by hand:
+
+1. On the agent's server, change `listen` in `/etc/kedgr/agent.json` to `<kedgr_address>:7710` and restart `kedgr.service`.
+2. In the manifest of every environment this agent hosts, in every project, set the same `kedgr_address` on that server. A manifest that still gives only `address` is refused with the second message above.
+3. Run `kedgr setup -e <env>` once for each hosted environment, from the machine that set it up. Each run rewrites that environment's CLI entry. When the machine's credential store keeps an admin token and the agent's configuration lists that token for the environment, setup moves it to the new address. When the store cannot be read, or the agent does not list the token, setup writes the entry and says the token was not moved: set the token variable, or issue a new token with `--new-token`.
+4. On any other machine or CI job, split by where the token lives. Editing the URL by hand first leaves a stored token under the old address, and a later setup will not move it. When the token is in a variable, change the entry's URL by hand. When the token is only in that machine's credential store, leave the URL alone and run `kedgr setup -e <env>` from that machine; setup writes the new URL and moves the token when the agent's configuration lists it. A machine that cannot run setup but has the token value adds the entry again under the new URL with `kedgr context add ... --save-token` (see [Another laptop](#another-laptop)).
+5. Move the firewall rule for `7710` to the new address.
+
+#### Set up the cluster
+
+Before adding a second server to an environment that already has deployed apps, pin every Compose app and every image role with `volumes` to its server using `placement.server` and deploy it. Setup's `placement` step checks every environment hosted on the agent and refuses to join a new server while any applied data-bearing app names no server (`app <project>/<env>/<app> has data and names no server; set placement.server before adding a server`).
+
+Run `kedgr setup` from the project directory:
+
+```bash
+kedgr setup -e prod --dry-run
+kedgr setup -e prod
+```
+
+Setup runs the `agent: true` server first, then each remaining server in name order, stopping with exit 1 on the first failure. On each joining server, setup runs `connect`, `check`, `docker`, `user`, `binary`, `cluster`, `preflight`, `placement`, `swarm`, `network`, `label`, `rotate`, `node` and `verify`:
+
+- `preflight` compares Docker's version, Git commit and platform name with the agent server's build before the Swarm join. A different build is refused with `this server runs Docker <own> and <agent server> runs Docker <theirs>: install the same Docker build on both, then run setup again`. An unreadable build is refused with `could not read this server's Docker build` or `could not read the Docker build of <agent server>`. A server already in the Swarm is not refused for a different or unreadable build; its step detail carries a note. It also checks that the joining server can reach `<agent address>:2377` and `<agent address>:7946` over TCP and that, for a plain network, its underlay MTU is at least the overlay network's MTU plus 50 bytes (`the underlay MTU <N> is below the overlay's <M> + 50`). For an encrypted network, the underlay must be at least `com.docker.network.driver.mtu`, or 1500 bytes when that option is absent, with no extra headroom (`the underlay MTU <N> is below the <budget> bytes the encrypted network <name> is sized for`). Docker gives containers that budget minus 76 bytes, rounded down to a multiple of 4, so ESP packets fit the budget. An unreadable encryption mode is refused with `could not tell whether network <name> is encrypted`; an invalid MTU option is refused with `could not read the overlay network's MTU`.
+- `swarm` joins the server without ever printing or passing the Swarm join token in clear (it wraps the token for a one-run key pair on the joining server) and immediately rotates the Swarm join token right after the join attempt whether it succeeds or fails, keeping a pending rotation record if rotation fails.
+- `network` proves that a TCP connection crosses the shared overlay network between this server and the agent's server (retried for up to 30 seconds before failing with the required ports, or both Docker builds when a member's build differs) and removes its check containers afterwards. It runs right after `swarm` and before `label`, so a failed check stops this run before it applies labels. On a drained or paused server, Docker cannot attach a standalone container to the overlay, so the step skips the check, says how to activate the server before running setup again, and lets setup continue.
+- `label` applies `kedgr.server=<name>` and `servers.<name>.labels` on the manager.
+- `rotate` confirms the join token rotation from `swarm` and finishes any pending rotation left by an earlier run.
+- `node` registers the server with the agent, installs `/etc/kedgr/node.json` and `kedgr-node.service`, starts `kedgr-node` on port `7711`, and waits for the agent to see it. Before stopping or rolling back an unconfirmed node, setup checks whether `kedgr-node` is active and whether the installed binary can reach its own listen address. If both checks pass but the agent's server cannot reach it, the step reports `kedgr-node runs and listens on <wantAddr>, but <agent server> cannot reach it: allow <port>/tcp from <agent server> to <address>`. If the agent's server reaches it and the last listing succeeded but showed this server as neither `current` nor `behind` (or absent), the step reports `kedgr-node runs and <agent server> reaches <wantAddr>, but the agent does not list this server as current`. Setup appends `; kedgr-node was stopped` after a successful first-install stop or `; the previous kedgr node was put back` after a successful upgrade rollback. An unconfirmed recovery appends `; stopping it could not be confirmed` or `; restoring and restarting the previous one could not be confirmed`. The no-change path leaves the node running and adds no recovery suffix. An exit 1 from the remote reach check confirms unreachability only with its exact `reach: not reachable` diagnostic on stderr and no other output; a sudo refusal or other inconclusive result keeps the existing failure text. Setup cancelled before diagnosis also keeps the existing text; cancellation during diagnosis does not cancel its bounded probes or recovery.
+- `verify` confirms that the agent sees the server in Swarm `ready` state with node protocol `current`, and prints its Swarm state, availability and node status. It does not check availability (a drained server still passes setup), so check the `Availability` column of `kedgr server list -e prod` to confirm the server will accept tasks.
+
+Pass `--server <name>` to set up or upgrade one server at a time. When targeting a non-agent server, setup refuses to put a node ahead of an older agent (`the agent runs an older node protocol; set up the agent's server first`), so upgrade the agent's server first when upgrading server by server. With `--json`, setup writes one JSON object per line (JSON Lines), each with `"server"` set to the manifest server name.
+
+Upgrade Docker on all servers together in one maintenance window. Hold Docker's packages so automatic updates cannot upgrade one server alone. Setup installs the newest Docker on a server that has none, so install the cluster's build first when the cluster runs an older one. `doctor` compares version numbers only and cannot detect two different builds with the same version number.
+
+Check the cluster once setup finishes:
+
+```bash
+kedgr server list -e prod
+kedgr doctor -e prod
+kedgr checks --cluster -e prod
+kedgr stats --server api1 -e prod
+kedgr df --server api1 -e prod
+```
+
+`kedgr doctor` includes the `servers` check (warning when a node is `behind`, critical on any node fault) and the `docker_versions` check (warning when ready nodes report different Docker versions). The cluster monitor checks `server:<name>` and `disk:<server>:<mount>` for each remote server plus `swarm_managers` and `docker_versions` every 30 seconds and alerts through the agent's cluster alert channels. In `kedgr ui`, the Server tab lists every server so you can switch meters between them; `kedgr mcp` exposes `list_servers`.
+
+#### Place apps and the ingress connector
+
+In a cluster of several servers:
+
+- **Stateful apps and volumes (`placement.server`).** Every Compose app and every image role that mounts `volumes` must resolve to `placement.server` (`an app with data must name its server in a cluster of several servers`), and every role mounting the same volume name must resolve to the same server. When a Compose app is placed on a server other than the agent's, `kedgr node` runs Compose there: bind mounts and `env_file` paths refer to paths on that server, and Docker must have a system-wide Compose plugin installed.
+- **Stateless image roles (`placement.labels` and `placement.every_server`).** Pin stateless services to a group of servers with `placement.labels` (for example `tier: api` across `api1` and `api2`), and Kedgr pulls the pinned digest on every matching server before updating the service. With a fixed `replicas` count, Swarm spreads replicas when it first places them, but a `start-first` update can stack them on one server and nothing moves them back. `deploy.order: stop-first` makes stacking less likely, because the old task is gone before the new one is placed, but Swarm gives no guarantee, each swap runs the role one replica short, and a release that fails its health check can stop every replica before Kedgr restores the previous version (with 2 replicas, both old replicas can be stopped before the third failed start). With `start-first` and a Docker health check, an update that replaces running tasks pauses on Swarm at the first failed start, so that slot and any slots Swarm had not reached keep their old replicas (a slot already updated runs the new version until restored); Kedgr stops waiting at that first failure (`start_attempts` does not apply), captures diagnostics, then restores the previous version. Exception: if the new container exits with code 0 when Docker stops it as unhealthy, Docker reports that task as started for a moment and Swarm can stop the old replica of that slot, leaving it down until the restored version is healthy (measured in about one failed release in five on Docker Engine 29.7). `placement.every_server: true` (with optional `labels`) is the guarantee: one replica on each matching server, as one Swarm global-mode service.
+
+  **Using `placement.every_server` on an image app or role.**
+  - *Multiple replicas per server (`placement.per_server`):* set `per_server` from `1` to `10` (default `1`) beside `every_server: true` to run that many replicas of the role on each matching server. Unit 1 keeps the role's usual Swarm service name (`<project>-<environment>-<app>-<role>`), and each unit above the first runs as its own Swarm global-mode service (`<service>-2`, `<service>-3`, …). All units join the environment network under the shared alias `<app>-<role>`: other services on the network should address the role as `<app>-<role>`, because `<project>-<environment>-<app>-<role>` reaches unit 1 only. A unit name that exceeds 63 characters or clashes with another role's service name or alias is refused before deploy.
+  - *What it refuses:* setting `replicas` on the role (`every_server replaces replicas`), setting `server` beside `every_server` (`every_server takes labels, not server`), setting `per_server` without `every_server: true` (`per_server needs every_server: true`) or outside 1 to 10 (`must be from 1 to 10`), mounting any volume, read-write or read-only (`every_server is for a role without volumes`), using it on a Compose app (`a Compose app runs on one server; use placement.server`), or using it on a user app named `ingress` (`every_server is not available for an app named ingress; rename the app`). When the base manifest sets `replicas` and an overlay turns on `every_server`, the overlay removes it with `replicas: null` (see [How the merge works](#how-the-merge-works)). An operator who already has a user app named `ingress` keeps it as it is: it deploys, restarts and scales as before, but cannot use `every_server`. To use the key, deploy the same workload as a new app under another name; the old `ingress` app cannot be removed with `kedgr remove` today, because the removal guard refuses that name.
+  - *Update order, rollout time and health checks:* the update order is the app's own — `start-first` by default, and `deploy.order: stop-first` is honoured (which leaves each server without its replica during its swap). With `start-first` and a Docker health check (`health.test` or the image's `HEALTHCHECK`), Swarm updates one server at a time and pauses at the first failed start, so the failing server and any servers Swarm had not reached keep their old replicas while Kedgr captures diagnostics and restores the previous version (a server whose new replica already became healthy runs the new version until restored, and if an unhealthy new container exits with code 0, Swarm can stop that server's old replica until the restore is healthy); with `health.uptime` Docker has no health check, and Swarm stops the old replica once the new one runs. When `per_server` is above 1, each unit rolls in turn (unit 1, then unit 2, …), and each unit gets its own `deploy_timeout` progress window (renewed while its healthy count rises), followed by final verification.
+  - *Raising and lowering `per_server`:* raising `per_server` updates existing units first and then creates the new units; lowering `per_server` updates the kept units first, passes the verification barrier and runs any post-deploy commands, and then removes the surplus services (highest unit first) before the deploy's final write. `kedgr deploy --dry-run` notes which services will be added or removed.
+  - *Status and newly matching servers:* `kedgr ps` shows the count as `2/2 (one per server)` or, when `per_server` is above 1, `4/4 (2 per server)` (and `kedgr ui` shows `2/2 running, one per server` or `4/4 running, 2 per server`), where the desired count is the tasks Swarm currently wants across the role's units; a server that starts to match gets its replicas from Swarm shortly after, without a deploy.
+  - *Scale and restart:* `kedgr scale` is refused with `the role runs on every matching server; set placement.per_server in the manifest to change how many run on each server`; `kedgr restart` restarts every unit in place, one after another.
+  - *Switching between `replicas` and `every_server`:* a role cannot switch between `every_server` and `replicas` in place. Deploy, rollback and `rollback --revert-schema` refuse with `a role cannot switch between every_server and replicas in place; remove the app with kedgr remove, then deploy it again`. To switch, remove the app with `kedgr remove <app>` (see [Remove one app](#remove-one-app)) and then run `kedgr deploy` — the whole app is down between the two commands.
+  - *Adoption:* adopting a service that runs a fixed replica count into an `every_server` role is refused with `the service to adopt runs a fixed replica count; set replicas in place of every_server to adopt it`; adopt it with `replicas` first.
+- **Managed ingress (`ingress.cloudflare.placement`).** Set `every_server: true` with optional `labels` (for example `labels: {tier: api}`) instead of `replicas` to run one connector on every matching server in Swarm global mode with `start-first` updates. `kedgr ps` shows the live global count (such as `2/2 (one per server)`, Swarm's current desired count). `kedgr scale ingress` is refused with `the connector runs on every matching server; change its placement instead`; `kedgr restart ingress` restarts it in place. Switching between `every_server: true` and a fixed replica count replaces the connector with a brief tunnel outage; dry run and apply report `connector replaced: switching between every_server and a fixed replica count restarts it, so the tunnel is briefly down`.
+
+#### Move data to another server
+
+Deploying never moves an app's existing volumes to another server. If you change `placement.server` while volumes remain on the old server (including volumes kept after `kedgr remove` without `--volumes`), deploy refuses before changing anything with:
+
+`app <app> keeps its data on server <from>; moving it to <to> is not supported. Back up its volumes, remove the app with its volumes, then deploy it on <to> and restore`
+
+To move a data-bearing app to another server:
+
+1. Take a fresh backup of the app's volumes with `kedgr backup run` (see [step 10](#step-10-backups-and-restore)).
+2. Remove the app and its volumes from the old server with `kedgr remove <app> --volumes` (add `--allow-recreate` for a stateful Compose app).
+3. Change `placement.server` in the manifest to the new server and deploy the app there.
+4. Restore the backup into a fresh volume on the new server with `kedgr restore` (`restore --into` refuses an existing volume). Stop the app's writers (for example by scaling an image role to `0` or stopping the Compose service), copy or load the restored data into the app's volume, then start the app again and confirm it reads its data (see [step 10](#step-10-backups-and-restore)). Remove the temporary restore volume once verified.
+
+`kedgr migrate` moves single-server environments only; in a cluster of several servers it is refused with `kedgr migrate moves an environment whose cluster has one server`.
+
+#### Copy an unlabelled volume into a Kedgr volume
+
+On a server other than the agent's, `kedgr node` accepts a volume only when it carries Kedgr's scope labels (or belongs to a committed or retained Compose project). If an unlabelled volume already exists on the target server (for example from a Swarm task created before placement was enabled), deploy refuses with:
+
+`app <app>: volume <volume> on server <server> was not created by Kedgr and may hold data; Kedgr will not mount it. Give the app's volume a new name in the manifest and copy the data into it by hand; see "Copy an unlabelled volume into a Kedgr volume" in the user guide`
+
+If an unlabelled volume of the same name exists on a different server than the proposed target, deploy treats it as possible data and refuses with:
+
+`app <app>: volume <volume> on server <from> was not created by Kedgr and may hold this app's data; Kedgr will not place the app on <to>. Give the app's volume a new name in the manifest and copy the data into it by hand; see "Copy an unlabelled volume into a Kedgr volume" in the user guide`
+
+Docker cannot add labels to an existing volume in place, and `kedgr node` refuses to mount an unlabelled volume (including for a Kedgr backup). To move the data into a Kedgr-labelled volume safely:
+
+1. Give the app's volume a new name in the manifest and deploy, so Kedgr creates the new labelled volume on the target server.
+2. Stop the role (for example by scaling it to `0`) so nothing writes while you copy.
+3. On the server holding the old volume, copy its files into the new volume with a throwaway container that mounts the old volume read-only and the new volume read-write. If the two volumes are on different servers, stream an archive from the old volume on its server over SSH into the new volume on the target server.
+4. Start the role again and check that the app reads its data. Keep the old volume until the copy is checked.
+
+#### Server maintenance: drain, activate and remove
+
+Use `kedgr server drain`, `activate` and `remove` for planned maintenance and decommissioning (see [step 5](#drain-activate-and-remove-a-server) for the full flag list and refusal texts). They connect over SSH to the manifest's `agent: true` server and run as the `kedgr` user:
+
+- **`kedgr server drain <name> -e prod`** refuses the agent's server (`<name> is the agent's server`), any server holding pinned or kept volumes, or any role with no other eligible matching server. Otherwise it sets the node to `drain` and waits up to `--timeout` (default `10m`) until every moved task is confirmed healthy elsewhere (`drained <name>; every moved task is ready elsewhere`).
+- **`kedgr server activate <name> -e prod`** returns a drained server to `active` (`activated <name>`, or `<name> is not drained` with exit 0 if it is already active).
+- **`kedgr server remove <name> -e prod`** removes a `down` node from Swarm and unregisters it from the agent. Drain the server, move or clear any pinned or kept data, stop or shut down the server, and then run `kedgr server remove <name> -e prod` and delete its entry from `servers` in the manifest.
+
+#### Recover a lost server in a cluster
+
+**When a worker or extra server fails:**
+
+1. Stateless apps placed with `placement.labels` reschedule onto surviving eligible servers. If managed ingress uses `every_server: true` across those servers, public traffic continues through the surviving connectors. The cluster monitor raises a critical `server:<name>` alert.
+2. If the server comes back, `server:<name>` recovers automatically.
+3. If the server is lost permanently:
+   - Remove the down node from the cluster with `kedgr server remove <name> -e prod` (if an app's data was pinned to it, move or clear the app first as needed).
+   - Provision a replacement server with the private network and firewall rules above, and update `servers.<name>` in the manifest if its SSH target or IP address changed.
+   - Join and configure the replacement with `kedgr setup -e prod --server <name>`.
+   - Redeploy any apps that were placed on `<name>` (`kedgr deploy -e prod`). For each lost volume, restore the backup into a fresh volume with `kedgr restore`, stop the app's writers, copy or load the restored data into the app's volume, start the app again, and confirm it reads its data.
+
+**When the agent's server is lost (one manager plus workers):**
+
+Running containers on surviving workers keep serving, but the control agent and the sole Swarm manager are gone. You need the three things from [step 15](#step-15-rebuild-a-server): the saved encryption key, the S3 credentials and the repository.
+
+1. Provision a replacement manager server with the private network and firewall rules above, and point the manifest's `agent: true` entry at it.
+2. Restore the agent's state from the latest snapshot in object storage using `kedgr state-restore`, then run `kedgr setup -e prod --server <agent> --key-file <saved key>` as in [step 15](#step-15-rebuild-a-server). This brings the control agent up on a fresh Swarm with your secrets, tokens and release history intact.
+3. On each surviving worker, leave the old Swarm by hand with `docker swarm leave --force` (the old manager is gone, so the worker cannot rejoin the new Swarm until it leaves the dead one).
+4. Run `kedgr setup -e prod` to join each surviving worker to the new Swarm, apply its labels, rotate the join tokens and register its `kedgr node` with the rebuilt agent.
+5. Redeploy the apps (`kedgr deploy -e prod`) and confirm they are healthy (`kedgr ps -e prod`, `kedgr server list -e prod`).
+6. For any volumes that lived on the lost manager server, restore each backup into a fresh volume on the rebuilt server with `kedgr restore` (`restore --into` refuses an existing volume), stop the app's writers, copy or load the restored data into the app's volume, start the app again, and confirm it reads its data (see [step 10](#step-10-backups-and-restore)). Remove the temporary restore volume once verified.
+
+`kedgr prune` on the rebuilt cluster never removes images that were acquired before the restore or on the lost node: those `acquired_images` rows belong to the old node ID and are left alone until removed by hand.
+
+If your cluster runs three or more managers and an extra manager fails, Swarm keeps quorum on the remaining managers. Once the lost manager is down, demote or remove it from Swarm, provision a replacement, and run `kedgr setup -e prod --server <name>` to restore an odd manager count.
+
 ---
 ## 5. Reference
 
@@ -3246,7 +4069,7 @@ Practise this on a test server before you need it.
 usage: kedgr <command> [arguments]
   help           List commands and their summaries
   version        Print the CLI version and platform
-  docs           Print the manifest reference
+  update         Replace this CLI with the latest release
 ```
 
 Use `kedgr help <command> [subcommand]` to see its usage and flags without running it. `-h` and `--help` request help only in a Kedgr flag position before `--`. For example, `kedgr help run` shows help for `run`.
@@ -3273,11 +4096,11 @@ Scope is the least token that may run the command. `read` < `deploy` < `admin`.
 
 | Command | Scope | Flags and arguments | What it does |
 | --- | --- | --- | --- |
-| `ps` | read | `--all`, `--json` | Managed apps, roles, Docker names, replicas, health, running images and backup ages. `--all` includes other visible workloads. |
+| `ps` | read | `--all`, `--json` | Managed apps, roles, Docker names, replicas, health, running images and backup ages, and the servers when there are several. `--all` includes other visible workloads. |
 | `describe <app>` | read | | One app in full: roles, tasks, last deploys, job results, and the drift from its applied release. |
 | `logs <app>` | read | `--follow`/`-f`, `--tail <n>`, `--since <duration or time>`, `--grep <regex>`, `--role <name>`, `--replica <id>` | Container logs, read from Docker. |
-| `stats` | read | `--watch`, `--since <duration up to 1h>` | Server and container metrics. |
-| `df` | read | | Disk space and Docker disk usage. |
+| `stats` | read | `--server <name>`, `--watch`, `--since <duration up to 1h>` | Server and container metrics (plus uptime, health and restarts per managed container in current text output). `--server` selects one server in a cluster; `--watch` takes precedence over `--since`. |
+| `df` | read | `--server <name>` | Disk space and Docker disk usage. `--server` selects one server in a cluster. |
 | `history <app>` | read | `--diff <release id> [<other release id>]` | Releases and failed deploys, with reasons and operation ids. With `--diff`, what a release changes compared with another. |
 | `wait <app>` | read | `--healthy`, `--role <name>`, `--timeout <duration up to 10m>` | Block until the app is healthy. Exit 0 when it is. |
 | `doctor` | read | | The agent's own checks. Exit 1 when a critical one fails. |
@@ -3285,6 +4108,7 @@ Scope is the least token that may run the command. `read` < `deploy` < `admin`.
 | `jobs` | read | | Every job, its schedule, next occurrence and last run. |
 | `audit` | read | | The last 100 changes: who, what, when, outcome. |
 | `agent-info` | read | | Environment, host, protected flag, agent version. |
+| `server list` | read | `--json` | The servers of the agent's Swarm cluster: name, role, state, availability, address, the environment's running tasks and labels. |
 | `lock status` | read | | Whether the deploy lock is held, by whom and why, and, for a deploy of every app, its progress. |
 | `backup list` | read | `--backup <name>` | Backups in object storage, with their keys. |
 | `ingress status` | read | | Tunnel health, connectors, hostnames and DNS records. |
@@ -3351,11 +4175,14 @@ Flags that belong to one command only: `--detailed-exitcode` (`deploy`), `--reve
 | Command | Flags | What it does |
 | --- | --- | --- |
 | `setup` | `-e`, `--project`, `--host`, `--server`, `--local`, `--listen` (first run; optional when setup picks the server from the manifest and it has `address`), `--config`, `--manifest-dir`, `--network`, `--protected`, `--no-install-docker`, `--dry-run`, `--json`, `--verbose`, `--binary`, `--key-file`, `--new-token`, `--show-token`, `--cluster-alerts FILE\|none`, `--cluster-secret NAME`, `--remove`, `--purge` (with `--remove`) | Prepare a server, install or upgrade the agent, manage hosted environments, and configure server alerts over SSH or on the server. Exit 0 when setup succeeds, 1 when a step fails or the manifest could not be loaded before setup starts, 2 for invalid command-line usage, and 130 when interrupted with Ctrl-C. Run one setup at a time against a server. |
+| `server drain`, `activate`, `remove` | `-e`, `--project`, `--manifest-dir`, `--timeout` (`drain` only, default `10m`), `--dry-run`, `--json` | Drain, activate or remove a cluster server over SSH to the manifest's `agent: true` server ([Drain, activate and remove a server](#drain-activate-and-remove-a-server)). |
+| `migrate` | `-e`, `--project`, `--host`, `--server`, `--listen`, `--manifest-dir`, `--binary`, `--no-install-docker`, `--config`, `--dry-run`, `--abort`, `--cleanup`, `--json`, `--verbose` | Move a hosted environment to another server over SSH and through both agents ([Move an environment to another server](#move-an-environment-to-another-server)). `--abort` starts the old server again before the retire; `--cleanup` removes the old server's copy once the move has finished, or the new server's stopped copy once the move was given up. Exit 0 when the move, abort or cleanup succeeds or finds nothing to do, 1 when a step fails, 2 for invalid command-line usage. |
 | `context add` | `--project`, `-e`, `--url`, `--token-env`, `--host`, `--save-token`, `--config` | Add or replace one environment of one project in the CLI configuration. Prints `added`, `updated`, or `already`. With `--host LABEL`, sets the display label. With `--save-token`, reads the token and saves it in the credential store. Needs no agent. |
 | `context current` | `-e`, `--project`, `--config`, `--manifest-dir`, `--json` | Show the effective target and where each choice came from, without contacting the agent or reading credentials. |
 | `context list` | `--config`, `--check`, `--json` | With `--check`, ask each agent to confirm its project and environment; exit 1 if any check fails. One row per context: project, environment, URL, token variable, `yes` or `no` for whether the variable is set, and `stored`, `not stored`, or `unknown` for the stored token. Never a token. With no entries, or a missing file, prints `no contexts configured`; with `--json`, `[]`. |
 | `context remove` | `--project`, `-e`, `--config`, `--delete-token` | Remove one context from the CLI configuration. `--delete-token` deletes its stored token first. |
 | `version` | `--json` | The CLI's version and platform. |
+| `update` | `--check`, `--version`, `--json` | Replace this CLI with the latest release, or the one `--version` names. Exit 0 when updated or nothing to do, 1 on a refusal or failure, 2 for usage. |
 | `config validate` | `-e`, `--manifest-dir` | Check the merged manifest. Prints `manifest valid`. |
 | `config show` | `-e`, `--manifest-dir`, `--json`, `--origin` | Print the merged manifest. With `--origin`, one line per value with the file and line that set it, or `default`. |
 | `config schema` | `--overlay` | Print a JSON Schema (draft-07) of the manifest, or with `--overlay` of an overlay, for an editor. Needs no `-e`. |
@@ -3367,7 +4194,7 @@ Flags that belong to one command only: `--detailed-exitcode` (`deploy`), `--reve
 | `ui` | `-e`, `--project`, `--config` | The terminal UI. Without `-e`, opens one eligible context or offers a picker. |
 | `mcp` | `-e`, `--config`, `--manifest-dir` | The MCP server on standard input and output. |
 
-`setup` is the only command that uses SSH. It uses your own `ssh`, needs root or passwordless `sudo` on the server, is not available through the API or MCP, and is not recorded in the agent's audit log (the server's SSH and `sudo` logs record it). `context` edits the CLI configuration on this machine and contacts no agent. Every other command goes through the agent's API.
+`setup`, `migrate` and `server drain|activate|remove` are the commands that use SSH. They use your own `ssh` with key login, need root or passwordless `sudo` on the server ([how to check and set up both](#log-in-with-a-key-and-sudo-without-a-password)), and are not available through the API or MCP. `setup` is not recorded in the agent's audit log (the server's SSH and `sudo` logs record it); `server drain`, `activate` and `remove` log to the agent server's journal under `kedgr-server`; the requests `migrate` makes to the agents are audited. `context` edits the CLI configuration on this machine and contacts no agent. Every other command goes through the agent's API.
 
 ### Exit codes
 
@@ -3393,8 +4220,13 @@ The manifest is `kedgr.yml` plus `kedgr.<env>.yml`. Unknown keys are errors. "Re
 | `project` | name | required | The project's name, which prefixes service and Compose project names. Lowercase letters, digits, `_` and `-`, at most 63 characters, starting with a letter or digit. |
 | `network` | name | `<project>-<environment>` | Override the environment network to adopt an existing overlay network. `kedgr setup` creates it when it does not exist. |
 | `servers` | map | none | Servers by name. Define them in the environment overlay when environments use different servers. Needs 0.7.0 or later: set `min_version` to at least 0.7.0. |
-| `servers.<name>.ssh` | string | required | The SSH destination `kedgr setup` connects to, such as `ops@10.0.0.5` or an alias from your SSH config. Setup uses it when the manifest names only this server, or with `--server <name>`. Needs 0.7.0 or later: set `min_version` to at least 0.7.0. |
-| `servers.<name>.address` | string | none | The server's private or VPN IP address. When setup picks this server from the manifest (no `--host`, no `--local`), a first install listens on `<address>:7710` unless `--listen` says otherwise; `--host` and `--local` still need `--listen`. A later run refuses when the agent listens on another address. Needs 0.8.0 or later: set `min_version` to at least 0.8.0. |
+| `servers.<name>.ssh` | string | required | The SSH destination `kedgr setup` connects to, such as `ops@10.0.0.5` or an alias from your SSH config. Setup uses it when the manifest names only this server, when this entry sets `agent: true`, or with `--server <name>`. Needs 0.7.0 or later: set `min_version` to at least 0.7.0. |
+| `servers.<name>.address` | string | none | The server's private or VPN IP address. Required on every server in a cluster of several servers. When setup uses this server from the manifest (including an exact `--host` match to its `ssh`), a first install listens on `<address>:7710` unless `kedgr_address` or `--listen` says otherwise; an unmatched `--host` and `--local` still need `--listen`. A later run refuses when the agent listens on another address. Needs 0.8.0 or later: set `min_version` to at least 0.8.0. |
+| `servers.<name>.kedgr_address` | string | none | The private or VPN IP address Kedgr's own API uses on this server when it differs from `address`. `kedgr node` listens on `<kedgr_address>:7711` and is registered there; on the agent's server a first install listens on `<kedgr_address>:7710`. Needs `address`, which Docker Swarm keeps using. Setup does not move an agent that already listens elsewhere. Needs 3.0.0-rc.2 or later: set `min_version` to at least 3.0.0-rc.2. |
+| `servers.<name>.agent` | boolean | `false` | This server runs the control agent and is a manager. Required on exactly one server in a cluster of several servers (implied with one server). Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `servers.<name>.manager` | boolean | `false` | Join this server as an extra Swarm manager. Setup warns about an even number of managers. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `servers.<name>.labels` | map | none | Node labels setup applies at join and keeps in line on every run. Keys starting with `kedgr.` are reserved. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `servers.<name>.labels.<label>` | string | none | The label's value: 1 to 128 letters, digits, a vertical bar or `:-_.*()?+[]\^$/`: the characters a Swarm constraint accepts. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
 | `protected` | boolean | `false` | Protect the environment: digest-only deploys, and changes that an AI agent's token asks for are held for approval. |
 | `registries` | map | none | Registry credentials, by registry host. |
 | `secrets` | map | none | Secrets Kedgr may generate, by name. Each must be read by an app. Needs 0.4.0 or later: set `min_version` to at least 0.4.0. |
@@ -3445,10 +4277,16 @@ The manifest is `kedgr.yml` plus `kedgr.<env>.yml`. Unknown keys are errors. "Re
 | `env.secret` | both | list | none | Secrets whose values the containers get, kept in the agent. An entry is a secret's name, which is also the variable's name, or a one-key map from a variable to a secret's name, such as `DATABASE_URL: API_DATABASE_URL`. No variable twice, and none that is also in `plain`. |
 | `env.template` | both | map | none | Variables whose value is built from secrets. The agent fills a template in when it deploys. The manifest and the release keep the template, and the filled value is a secret: it is redacted like one. A variable is in one of `plain`, `secret` and `template`. Names that start with `KEDGR_` are reserved. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
 | `env.template.<VAR>` | both | string | none | The variable's template: text with `${NAME}` where the value of the secret NAME goes, such as `postgres://app:${DB_PASSWORD}@db:5432/app`. `$$` writes one `$`, and any other `$` is an error. There are no defaults, no nesting and no references to variables. A reference cannot ask for URL encoding: the hex value `kedgr secret generate` makes by default needs none, but a password with `@` or `/` does, so use one that has none. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
+| `placement` | both | map | none | Where the app runs: exactly one of `server` and `labels`, or `every_server` for an image app. Without it, Swarm places an image app's tasks on any server, and a Compose app runs on the agent's server. In a cluster of several servers, a Compose app and an image role with `volumes` must name a server. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.server` | both | name | none | The one server the app runs on, by its key in `servers`. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.labels` | image | map | none | Node labels a server must all have to run the app's tasks. Keys starting with `kedgr.` are reserved. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.labels.<label>` | image | string | none | The label's value: 1 to 128 letters, digits, a vertical bar or `:-_.*()?+[]\^$/`: the characters a Swarm constraint accepts. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.every_server` | image | boolean | `false` | Run `per_server` replicas (one by default) of each role on each server that has all of `labels`, or on every server without `labels`. It replaces the roles' `replicas` and refuses `server`. A role with `volumes` cannot use it, and neither can an app named `ingress`. Needs 3.0.0-rc.2 or later: set `min_version` to at least 3.0.0-rc.2. |
+| `placement.per_server` | image | integer | `1` | How many replicas of each role run on each matching server, from 1 to 10. Needs `every_server: true`. Each one above the first is its own Swarm service, `<service>-2`, `<service>-3` and so on, and all answer to `<app>-<role>` on the network. Needs 3.0.0-rc.2 or later: set `min_version` to at least 3.0.0-rc.2. |
 | `deploy` | image | map | none | How a rollout of a new version runs. |
 | `deploy.deploy_timeout` | image | duration | `120s` | Maximum time an image rollout waits for another replica of the new version to become healthy. Each increase in healthy replicas and each verified role starts a fresh window. Only a new high count of distinct healthy replicas renews the current role's window. |
 | `deploy.drain_timeout` | image | duration | `30s` | Time the old version gets to finish its requests. Once Kedgr confirms the new replicas are healthy, it allows this duration plus 15 seconds for Swarm to complete the update and the old tasks to drain. |
-| `deploy.start_attempts` | image | integer | `3` | Failed task starts that a rollout tolerates before it gives up, from 1 to 10. |
+| `deploy.start_attempts` | image | integer | `3` | Failed task starts that a rollout tolerates before it gives up, from 1 to 10. An update of a start-first role with a Docker health check that replaces running tasks ignores it: Kedgr stops waiting at the first failed start, captures diagnostics, then restores the previous version. |
 | `deploy.order` | image | string | none | How an update replaces each role's old version. `start-first` starts the new one beside the old one. `stop-first` stops the old one before the new one starts, so two versions never write a volume at once. Empty: `stop-first` for a role that mounts a read-write volume, and `start-first` for any other role. `config validate` warns about `start-first` on a role with a read-write volume, and about more than one replica of one. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. One of `start-first`, `stop-first`. |
 | `deploy.verify` | image | boolean | `true` | Whether a deploy checks, once the new version serves, that each role with a `port` answers on the shared network and that each of its `hostnames` answers from outside. A check that fails only warns: the deploy still succeeds. `false` turns both off. It does not turn off a role's `readiness`. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
 | `deploy.retain` | both | integer | `5` | The number of recent releases and, separately, terminal operation journals kept per app, at least 1. The applied release is kept as well. A value of 1 leaves no previous release for an ordinary rollback. |
@@ -3467,7 +4305,7 @@ Roles belong to image apps.
 | `command` | list | the image's | The container's command, as a list. |
 | `entrypoint` | list | the image's | The container's entrypoint, as a list. `command` is passed to it as arguments. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
 | `user` | string | the image's | The user the container runs as: a name or a number, with a group after a colon, such as `1000:1000`. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
-| `replicas` | integer | `1` | The number of replicas, at least 1. |
+| `replicas` | integer | `1` | The number of replicas, at least 1. Not with `placement.every_server`. |
 | `port` | integer | none | The port the role listens on, from 0 to 65535. Needed for `hostnames`. |
 | `health` | map | the image's | Readiness for a Swarm image role. Set exactly one of `test` and `uptime`. |
 | `health.test` | list | none | The command, as a list that starts with `CMD` or `CMD-SHELL`. Exit code 0 means healthy. The image must contain the command. |
@@ -3485,6 +4323,12 @@ Roles belong to image apps.
 | `resources` | map | none | Resource limits of each container. |
 | `resources.cpu` | string | no limit | Cores, as a string such as `"0.5"`. |
 | `resources.memory` | string | no limit | Memory, such as `512M`, `1G` or `256MiB`. |
+| `placement` | map | none | Where the role's tasks run, in place of the app's `placement`: exactly one of `server` and `labels`, or `every_server`. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.server` | name | none | The one server the role's tasks run on, by its key in `servers`. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.labels` | map | none | Node labels a server must all have to run the role's tasks. Keys starting with `kedgr.` are reserved. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.labels.<label>` | string | none | The label's value: 1 to 128 letters, digits, a vertical bar or `:-_.*()?+[]\^$/`: the characters a Swarm constraint accepts. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `placement.every_server` | boolean | `false` | Run `per_server` replicas (one by default) of the role on each server that has all of `labels`, or on every server without `labels`. It replaces `replicas` and refuses `server`. A role with `volumes` cannot use it, and neither can an app named `ingress`. Needs 3.0.0-rc.2 or later: set `min_version` to at least 3.0.0-rc.2. |
+| `placement.per_server` | integer | `1` | How many replicas of the role run on each matching server, from 1 to 10. Needs `every_server: true`. Each one above the first is its own Swarm service, `<service>-2`, `<service>-3` and so on, and all answer to `<app>-<role>` on the network. Needs 3.0.0-rc.2 or later: set `min_version` to at least 3.0.0-rc.2. |
 | `hostnames` | list | none | Public hostnames of the role. They need `ingress` and `port`. A hostname belongs to one role. |
 | `logging` | map | none | The log driver and options of the role's containers. They replace Kedgr's default log rotation, which is `max-size: 10m` and `max-file: 3` on `json-file` or `local`; any other driver gets nothing from Kedgr unless the role sets `logging`. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
 | `logging.driver` | string | required | The Docker log driver, such as `json-file`, `local` or `journald`, or a plugin image. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
@@ -3617,6 +4461,11 @@ A probe has exactly one of `http`, `tcp` and `service`.
 | `cloudflare.image` | string | required | The connector's image, with a tag or a digest. |
 | `cloudflare.replicas` | integer | `1` | The number of connectors, at least 1. |
 | `cloudflare.tunnel` | name | `<project>-<environment>` | The tunnel's name in Cloudflare. |
+| `cloudflare.placement` | map | none | Where the connectors run: exactly one of `server` and `labels`, or `every_server`. Without it, Swarm places them on any server. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `cloudflare.placement.server` | name | none | The one server the connectors run on, by its key in `servers`. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `cloudflare.placement.labels` | map | none | Node labels a server must all have to run a connector. Keys starting with `kedgr.` are reserved. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `cloudflare.placement.labels.<label>` | string | none | The label's value: 1 to 128 letters, digits, a vertical bar or `:-_.*()?+[]\^$/`: the characters a Swarm constraint accepts. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
+| `cloudflare.placement.every_server` | boolean | `false` | Run one connector on each server that has all of `labels`, or on every server without `labels`. It replaces `replicas`. Needs 3.0.0-rc.1 or later: set `min_version` to at least 3.0.0-rc.1. |
 | `cloudflare.dns` | boolean | `true` | Whether Kedgr creates the DNS records. |
 
 <!-- END GENERATED: manifest reference -->
@@ -3635,6 +4484,7 @@ The agent reads one JSON file, `/etc/kedgr/agent.json`, which `kedgr setup` writ
 
 | Key | Required | Meaning |
 | --- | --- | --- |
+| `server` | no | Name of the agent's server (lowercase letters, digits, `-` and `_`, matching a `servers` key). `kedgr setup` writes it when targeting a manifest server and never changes it once set (`the agent's server is named <old>; setup does not rename it`). Without it, the agent uses the host's hostname. At start the agent sets its Swarm node's `kedgr.server` label to this name. |
 | `listen` | yes | `address:port`. The address must be a loopback, private or VPN (`100.64.0.0/10`) IP, never `0.0.0.0`. |
 | `docker_socket` | no | Path to the Docker socket. Default `/var/run/docker.sock`. |
 | `approval_ttl` | no | How long a held request waits, a Go duration of at least `1m`. Default `15m`. |
@@ -3698,7 +4548,7 @@ The agent API is HTTP and JSON. Streams (logs, metrics, operation events) use se
 
 | Scope | Allows |
 | --- | --- |
-| `read` | `ps`, `describe`, `logs`, `stats`, `df`, `history`, `wait`, `doctor`, `audit`, `agent-info`, `checks`, `jobs`, `lock status`, `backup list`, `ingress status`, `approvals` (without plans), following an operation's events. |
+| `read` | `ps`, `describe`, `logs`, `stats`, `df`, `history`, `wait`, `doctor`, `audit`, `agent-info`, `checks`, `jobs`, `server list`, `lock status`, `backup list`, `ingress status`, `approvals` (without plans), following an operation's events. |
 | `deploy` | Everything in `read`, plus `diagnostics`, `job logs`, `deploy`, `rollback`, `restart`, `scale`, `backup run`, `ingress apply`, `lock acquire`, `lock release`, `job run`, `job cancel`, `cancel`, `alerts test`, and the plans in `approvals`. |
 | `admin` | Everything in `deploy`, plus `secret`, `exec`, `run`, `prune`, `restore`, `state-backup`, `key rotate` (not for an agent token), `remove`, `destroy`, `recovery resolve`, `stateful clear`, `approve`, `reject`, `token list`, `token create`, `token revoke` (the last two never for an agent token), and the flags `--allow-recreate`, `--adopt`, `--replace-existing`, `--revert-schema`. Compose settings that reach into the host. |
 
@@ -3708,7 +4558,7 @@ A token marked `agent` has the scope it says. The mark only decides whether its 
 
 ### MCP tools
 
-See [step 11](#connect-an-ai-agent-through-mcp). The ten read-only tools are `list_resources`, `describe_resource`, `list_console_logs`, `get_stats`, `list_deploys`, `get_deploy_diagnostics`, `list_backups`, `wait_for_resources`, `doctor` and `list_approvals`. The write tool, `execute_resource_command` (`deploy`, `rollback`, `restart`, `backup_run`, `restore`), requires `GET whoami`, so the agent needs the release that ships it. It also requires an agent token with the `deploy` or `admin` scope. Step 11 also describes the three prompts, `explain_failed_deploy`, `troubleshoot_resource` and `health_report`.
+See [step 11](#connect-an-ai-agent-through-mcp). The eleven read-only tools are `list_resources`, `list_servers`, `describe_resource`, `list_console_logs`, `get_stats`, `list_deploys`, `get_deploy_diagnostics`, `list_backups`, `wait_for_resources`, `doctor` and `list_approvals`. The write tool, `execute_resource_command` (`deploy`, `rollback`, `restart`, `backup_run`, `restore`), requires `GET whoami`, so the agent needs the release that ships it. It also requires an agent token with the `deploy` or `admin` scope. Step 11 also describes the three prompts, `explain_failed_deploy`, `troubleshoot_resource` and `health_report`.
 
 ### Terminal UI keys
 
@@ -3725,6 +4575,9 @@ See [step 12](#step-12-the-terminal-ui).
 | `state.db.prev`, `state.db-wal.prev`, and `state.db.prev.manifest` in each previous state directory | Setup keeps one generation of the database and its WAL when present, along with a manifest of what existed. Owner `kedgr`, mode `0600`. The copies can hold encrypted secrets. |
 | `/var/lib/kedgr/environments/<project>/<environment>/key` | That environment's encryption key. `kedgr:kedgr`, mode `0600`. Never uploaded. |
 | `/var/lib/kedgr/environments/<project>/<environment>/key.prev` | The key from before the last rotation, kept until the next state snapshot succeeds. `key.next` exists only while a rotation runs. |
+| `/etc/kedgr/node.json` | On non-agent cluster servers: `kedgr node` configuration (`listen`, `docker_socket`, `token_digest`). Owner `root:kedgr`, mode `0640`. |
+| `/etc/systemd/system/kedgr-node.service` | On non-agent cluster servers: the `kedgr node` systemd service. |
+| `/var/lib/kedgr-node/compose/` | On non-agent cluster servers: committed Compose project directories and retained-volume records owned by `kedgr` (mode `0700`). |
 
 Besides these, Kedgr creates Docker objects: Swarm services named `<project>-<environment>-<app>-<role>`, Compose projects named `<project>-<environment>-<app>`, role volumes named `<project>-<environment>_<volume>`, one attachable overlay network per hosted environment (default `<project>-<environment>`), a probe helper container and image (`kedgr-helper:<hash>`) when a service probe needs it, and the connector service `<project>-<environment>-ingress-connector` when managed ingress is on. Objects it created carry `kedgr.project` and `kedgr.environment` labels.
 
@@ -3732,7 +4585,7 @@ Besides these, Kedgr creates Docker objects: Swarm services named `<project>-<en
 
 ## 6. Limits and what is not there yet
 
-- **One agent per server, any number of hosted environments.** Image apps are Swarm services, so a three-server Swarm cluster needs no redesign, but v1 does not set one up. `kedgr setup` starts a single-node Swarm. Joining servers, placement settings and merged views are a later, optional phase.
+- **One agent per cluster, and data stays on its server.** One control agent on the `agent: true` manager handles the whole Swarm cluster, with `kedgr node` on each other server (see [Add a second server](#add-a-second-server)). Data-bearing apps do not move automatically between servers (back up, remove with `--volumes`, redeploy and restore), `kedgr migrate` moves single-server environments only, and volume backups on a remote server require the same CPU architecture as the agent's server.
 - **No upgrade in place from a release before projects.** Move the old configuration, state and key aside, then run setup again ([A server set up before projects](#a-server-set-up-before-projects)).
 - **The agent needs at least one hosted environment.** After `destroy`, [use setup to remove a hosted environment](#more-than-one-project-or-environment-on-a-server) when the server still hosts another pair. Removing the final pair requires decommissioning the server separately.
 - **Host ports are shared** by everything on a server. Two hosted environments cannot both publish the same host port.
@@ -3741,7 +4594,7 @@ Besides these, Kedgr creates Docker objects: Swarm services named `<project>-<en
 - **No proxy and no certificates.** Kedgr ships no reverse proxy. Public traffic enters through Cloudflare Tunnel (managed) or an app you run yourself.
 - **Limited secret interpolation.** A template (`env.template`) joins secrets into one value with `${NAME}` only: no defaults, no nesting, no URL encoding and no references to variables. Kedgr can make a random secret on the server with `kedgr secret generate`. See step 2 and [generating a random secret](#generate-a-random-secret).
 - **Secrets live in the agent's store.** There is no external secret manager. Remote `kedgr setup` saves a copy of the encryption key under `~/.kedgr/keys`; store another in a password manager or vault.
-- **No `kedgr update`.** Upgrade the agent by running `kedgr setup` again with a newer CLI.
+- **`kedgr update` updates only the CLI.** Upgrade the agent by running `kedgr setup` again with the newer CLI.
 - **No starter manifest.** There is no command that writes one. Start from `examples/todo` and check it with `kedgr config validate`.
 - **No web UI, and no long-term logs or metrics.** Kedgr keeps the last hour of metrics in memory and stores no logs. Export metrics over OpenTelemetry and send logs to a backend of your choice.
 - **Telegram and one HTTP webhook are the only alert channels.** Email, Slack and the others are reached through the webhook.
@@ -3749,11 +4602,12 @@ Besides these, Kedgr creates Docker objects: Swarm services named `<project>-<en
 - **A Compose app has no automatic rollback, no `scale` and no `--version`.** `exec` works on a Compose app with `--service`. A Compose `build:` is refused.
 - **`hostnames` only on image apps.** Compose services are published by a rule you add in Cloudflare.
 - **Release downloads need a published release of that version.** The repository's release workflow publishes one when a version tag (`v*`) is pushed, with the `kedgr-<os>-<arch>` CLIs, `checksums.txt`, its signature `checksums.txt.sig` and a provenance attestation for each binary. A release publishes only a commit whose CI run succeeded, and the workflow can also be run by hand as a dry run that signs with a key made for that run and publishes nothing. A Linux CLI of the server's architecture uploads itself. A release CLI on another platform downloads its own version from the release site (`KEDGR_RELEASE_URL` overrides it) and installs it only when its signed checksum matches (see "Verifying a release"). A development build on another platform, or a version with no published release, uses `--binary <path>` instead.
+- **A move has downtime and moves only volumes the environment created that hold their own data.** `kedgr migrate` stops the apps for the copy; there is no read-only phase. A volume created outside the environment, a bind-backed volume and a volume of another driver stay on the old server; `--dry-run` lists them with the reason.
 - **A scheduled restore drill is not built.** You verify restores by hand (steps 10 and 15).
 
 #### Not verified against real services
 
-The runs below predate the rename to Kedgr and name commands and files as they were then.
+The runs below up to 2026-12-05 predate the rename to Kedgr and name commands and files as they were then.
 
 Berthy's own tests and the phase verification records (`docs/phase-*-verification.md`) ran against a real Docker Swarm, a real registry and fixtures. On 2026-11-17 the owner also ran Berthy by hand against real services:
 
@@ -3775,6 +4629,12 @@ On 2026-12-05 the owner ran the released v1.0.0 on the first of those VMs. Its D
 - `berthy setup` from the Windows v1.0.0 CLI fetched `checksums.txt` and `checksums.txt.sig` from the GitHub release, verified the signature with the release key built into the CLI, then downloaded `berthy-linux-amd64` and checked it against the signed checksum. A second run changed only `cli_key`.
 - Compose deploys of PostgreSQL and Redis whose Compose files set json-file log limits, and an image deploy of the API that ran its migrations on an empty database. `doctor` reported no `compose_log_limit` warning, and `docker inspect` showed `max-size` and `max-file` on both containers.
 
+On 2026-12-07 the owner ran the released v2.0.0 on an arm64 server, a Raspberry Pi 4 B with Raspberry Pi OS Lite (Debian 13), for the todo example's dev environment:
+
+- `kedgr setup -e dev` from the Windows v2.0.0 CLI, as a non-root account with key login and passwordless `sudo`. Setup installed Docker 29.10.1 with the official script and installed the signed `kedgr-linux-arm64` release. `verify` passed 10 of 11 checks; the one that failed was `cluster_alerts`, because no alert channel was configured.
+- Raspberry Pi OS starts the kernel with `cgroup_disable=memory`, so Docker cannot enforce memory limits there. Before setup, the owner turned the memory cgroup on by adding `cgroup_enable=memory cgroup_memory=1` to the end of the line in `/boot/firmware/cmdline.txt` and rebooting.
+- Compose deploys of PostgreSQL and Redis, and an image deploy of the API from a multi-architecture image (`v1.0.21`). The API answered its health check.
+
 The items below were **not** run against real services. Expect to find your own edge cases the first time:
 
 - **Cloudflare:** token scopes, error codes, rate limits, `--replace-existing` and DNS conflict handling, a connector update, more than one connector, and traffic to several replicas through the tunnel. The tests used a fake Cloudflare API for these. The readiness command of the pinned connector image was not confirmed against a running, ready connector. Try managed ingress on a non-production tunnel first.
@@ -3782,7 +4642,7 @@ The items below were **not** run against real services. Expect to find your own 
 - **S3:** providers other than Cloudflare R2, a `kill -9` during a snapshot, and large state databases.
 - **Scheduled runs on a rebuilt server:** scheduled backups and state snapshots. The run used manual commands.
 - **Setup:** sudo `log_input` on real hardware.
-- **Other hosts:** arm64 servers, SSH through jump hosts, a server reboot that keeps its address, and an address change under a v1.0.0 agent: its ERROR line and the recovery in "The server's address changed". The address change above happened under an earlier agent.
+- **Other hosts:** SSH through jump hosts, a server reboot that keeps its address, and an address change under a v1.0.0 agent: its ERROR line and the recovery in "The server's address changed". The address change above happened under an earlier agent.
 - **A real MCP client** (Claude Code, Claude Desktop) over standard input and output, and the TUI on real terminals other than a terminal emulator (Windows Terminal, macOS Terminal, iTerm2), light backgrounds and `NO_COLOR` by eye.
 - **The default 15-minute approval expiry** (the tests shortened it), and an agent restart while an approval is pending.
 - **Agent memory** against the 30 MB target with telemetry on.

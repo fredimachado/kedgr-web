@@ -5,17 +5,17 @@ import { SITE, footerLinks } from '../lib/site.ts';
 import source from '../content/kedgr/source.json';
 ---
 
-<footer class="mt-24 border-t border-line bg-surface-2">
-  <Container size="wide" class="py-12">
-    <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+<footer class="relative overflow-hidden border-t border-line">
+  <Container size="wide" class="relative pt-14 pb-10 lg:pt-20">
+    <div class="grid gap-10 md:grid-cols-[2fr_repeat(3,1fr)] lg:pr-56">
       <div class="max-w-xs">
         <Logo />
-        <p class="mt-3 text-sm text-fg-muted">{SITE.tagline}</p>
+        <p class="mt-4 text-sm text-fg-muted">{SITE.tagline}</p>
       </div>
       {footerLinks.map((col) => (
         <nav aria-label={col.title}>
-          <h2 class="text-sm font-semibold">{col.title}</h2>
-          <ul class="mt-3 grid gap-2">
+          <h2 class="text-base font-medium">{col.title}</h2>
+          <ul class="mt-4 grid gap-3">
             {col.links.map((link) => (
               <li>
                 <a
@@ -32,7 +32,7 @@ import source from '../content/kedgr/source.json';
         </nav>
       ))}
     </div>
-    <p class="mt-10 border-t border-line pt-6 text-sm text-fg-subtle">
+    <p class="mt-16 text-sm text-fg-muted lg:mt-40 lg:pr-56">
       <a
         class="underline underline-offset-2 hover:text-fg"
         href={`${SITE.repo}/blob/main/LICENSE`}
@@ -52,5 +52,20 @@ import source from '../content/kedgr/source.json';
       </a>
       . Built with Astro and Tailwind CSS.
     </p>
+    <!-- The mark's "K", oversized and cut off by the page edge. Decoration only. -->
+    <svg
+      viewBox="9 5.5 15 21"
+      aria-hidden="true"
+      focusable="false"
+      class="pointer-events-none absolute right-10 -bottom-6 hidden h-80 w-auto text-accent lg:block xl:right-20"
+    >
+      <path
+        d="M11.5 8v16M20.5 8l-9 9M15 13.6l6 10.4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linejoin="miter"
+      ></path>
+    </svg>
   </Container>
 </footer>

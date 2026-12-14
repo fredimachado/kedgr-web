@@ -9,16 +9,16 @@ interface Props {
 
 const { href, padding = 'md', class: className, ...rest } = Astro.props;
 const Tag = href ? 'a' : 'div';
-const paddings = { none: '', md: 'p-5', lg: 'p-7' };
+const paddings = { none: '', md: 'p-6', lg: 'p-8' };
 ---
 
 <Tag
   href={href}
   class:list={[
-    'block rounded-xl border border-line bg-surface shadow-xs',
+    'block rounded-md border border-line bg-surface',
     paddings[padding],
     href &&
-      'transition duration-(--duration-base) ease-(--ease-standard) hover:-translate-y-0.5 hover:border-accent-line hover:shadow-md',
+      'transition-colors duration-(--duration-base) ease-(--ease-standard) hover:border-line-strong hover:bg-surface-2',
     className,
   ]}
   {...rest}

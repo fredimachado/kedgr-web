@@ -16,6 +16,8 @@ const { entry, nav } = Astro.props;
 const { Content, headings } = await render(entry);
 const { title, description, group, url, source, sha } = entry.data;
 const groupTitle = GROUPS.find((g) => g.id === group)!.title;
+const step = /^Step (\d+)\. /.exec(title);
+const steps = step && (await getDocs()).filter((d) => /^Step \d+\. /.test(d.data.title)).length;
 ---
 
 <DocsLayout
@@ -34,8 +36,13 @@ const groupTitle = GROUPS.find((g) => g.id === group)!.title;
   section={groupTitle}
 >
   <Prose>
-    <h1 data-pagefind-weight="10" data-pagefind-meta="title">
-      {title}
+    {step && (
+      <p class="eyebrow mb-4" data-pagefind-ignore>
+        Step {step[1]} of {steps}
+      </p>
+    )}
+    <h1 data-pagefind-weight="10" data-pagefind-meta={`title:${title}`}>
+      {step ? entry.data.label : title}
     </h1>
     <Content />
   </Prose>

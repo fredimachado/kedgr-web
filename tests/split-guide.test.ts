@@ -53,10 +53,10 @@ test('the real docs split into the expected groups and pages', () => {
   const { pages } = real();
   const count = (g: string) => pages.filter((p) => p.group === g).length;
   assert.equal(count('getting-started'), 4);
-  assert.equal(count('step-by-step'), 15);
+  assert.equal(count('step-by-step'), 16);
   assert.equal(count('reference'), 9);
   assert.equal(count('specification'), 18);
-  assert.equal(pages.length, 46);
+  assert.equal(pages.length, 47);
   assert.deepEqual(
     pages.map((p) => p.order),
     pages.map((_, i) => i),
@@ -96,7 +96,9 @@ test('every link in the real docs resolves: none is left pointing at "#" or a re
   for (const text of [intro, ...pages.map((p) => p.body)]) {
     for (const l of scan(text)) {
       if (l.fenced) continue;
-      for (const m of l.text.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)/g)) {
+      // Inline code is not a link: mask it the way rewriteLinks does.
+      const masked = l.text.replace(/`[^`]*`/g, (m) => 'x'.repeat(m.length));
+      for (const m of masked.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)/g)) {
         assert.match(m[1], /^(\/docs|https:\/\/)/, `unrewritten link ](${m[1]})`);
       }
     }
