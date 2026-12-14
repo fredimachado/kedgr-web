@@ -28,14 +28,14 @@
   --color-neutral-900: #171717;
   --color-neutral-950: #080808;
 
-  /* Blue is the accent. Violet is kept for what AI agents do. */
-  --color-blue-300: #8ab8ff;
+  /* Violet is the accent: 400 and 600 are the terminal UI's own. Blue is kept for what AI agents do. */
+  --color-violet-300: #c2b8ff;
+  --color-violet-400: #9d8cff;
+  --color-violet-500: #6c4ff0;
+  --color-violet-600: #5b3fd9;
+  --color-violet-900: #231a5e;
   --color-blue-400: #3b89ff;
   --color-blue-500: #146ef5;
-  --color-blue-600: #0055d4;
-  --color-blue-900: #0a2a66;
-  --color-violet-400: #9d8cff;
-  --color-violet-500: #7a3dff;
 
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -96,24 +96,24 @@
   --fg-muted: var(--color-neutral-300);
   --fg-subtle: var(--color-neutral-400);
 
-  --accent: var(--color-blue-500);
-  --accent-hover: var(--color-blue-400);
+  --accent: var(--color-violet-500);
+  --accent-hover: color-mix(in oklab, var(--color-violet-500) 65%, var(--color-violet-400));
   --accent-fg: var(--color-white);
-  --accent-text: var(--color-blue-400);
-  --secondary: var(--color-violet-500);
-  --secondary-text: var(--color-violet-400);
+  --accent-text: var(--color-violet-400);
+  --secondary: var(--color-blue-500);
+  --secondary-text: var(--color-blue-400);
 
   --success: #4ade80;
   --warning: #facc15;
   --danger: #f87171;
   --info: #67e8f9;
 
-  --focus: var(--color-blue-300);
-  --selection: color-mix(in oklab, var(--color-blue-500) 45%, transparent);
+  --focus: var(--color-violet-300);
+  --selection: color-mix(in oklab, var(--color-violet-500) 45%, transparent);
 
   --elev-md: 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --elev-lg: 0 20px 40px -10px rgb(0 0 0 / 0.7);
-  --elev-pop: 0 28px 72px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(59 137 255 / 0.18);
+  --elev-pop: 0 28px 72px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(157 140 255 / 0.18);
 
   --accent-soft: color-mix(in oklab, var(--accent) 12%, var(--bg));
   --accent-line: color-mix(in oklab, var(--accent) 40%, var(--bg));
