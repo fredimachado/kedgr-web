@@ -75,13 +75,13 @@ const lanes: Lane[] = [
         aria-labelledby={id}
         class="flex flex-col gap-6 border-t border-line py-8 lg:flex-row"
       >
-        <div class="lg:w-60 lg:shrink-0 lg:pr-8">
+        <div data-reveal class="lg:w-60 lg:shrink-0 lg:pr-8">
           <h3 id={id} class="text-lg/7 font-medium tracking-tight">
             {lane.name}
           </h3>
           <p class="mt-1 text-sm text-fg-muted">{lane.summary}</p>
         </div>
-        <ol class="grid flex-1 gap-6 lg:grid-cols-5">
+        <ol data-reveal="group" class="hiw-steps grid flex-1 gap-6 lg:grid-cols-5">
           {lane.steps.map((step, i) => (
             <li>
               <p
@@ -91,8 +91,12 @@ const lanes: Lane[] = [
                 {i + 1}
                 {i < lane.steps.length - 1 && (
                   <>
-                    <Icon name="arrow-down" size={12} class="lg:hidden" />
-                    <Icon name="arrow-right" size={12} class="hidden lg:block" />
+                    <span class="hiw-arrow-down lg:hidden">
+                      <Icon name="arrow-down" size={12} />
+                    </span>
+                    <span class="hiw-arrow-right max-lg:hidden">
+                      <Icon name="arrow-right" size={12} />
+                    </span>
                   </>
                 )}
               </p>
@@ -105,3 +109,32 @@ const lanes: Lane[] = [
     );
   })}
 </div>
+
+<style>
+  /* Each lane plays as a sequence: the steps arrive one by one (global.css), and each arrow
+     follows its step a beat later, pointing at the next. */
+  .hiw-steps {
+    --reveal-stagger: 110ms;
+  }
+  :global(.motion .hiw-steps.revealed:not(.reveal-instant)) .hiw-arrow-right {
+    animation: hiw-arrow-right 420ms var(--ease-enter) backwards;
+  }
+  :global(.motion .hiw-steps.revealed:not(.reveal-instant)) .hiw-arrow-down {
+    animation: hiw-arrow-down 420ms var(--ease-enter) backwards;
+  }
+  :global(.motion .hiw-steps.revealed:not(.reveal-instant)) :is(.hiw-arrow-right, .hiw-arrow-down) {
+    animation-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * var(--reveal-stagger) + 280ms);
+  }
+  @keyframes hiw-arrow-right {
+    from {
+      opacity: 0;
+      translate: -0.375rem 0;
+    }
+  }
+  @keyframes hiw-arrow-down {
+    from {
+      opacity: 0;
+      translate: 0 -0.375rem;
+    }
+  }
+</style>
