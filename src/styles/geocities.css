@@ -1,0 +1,367 @@
+/*
+ * Geocities mode: the hidden late-90s homepage (src/components/Geocities.astro). Everything here
+ * hangs off html.geocities, which is only set when someone finds the easter egg. Most of the look
+ * comes from swapping the colour and font roles of global.css; the rest dresses up a few pieces.
+ * Unlayered on purpose, so it wins over the Tailwind utilities.
+ */
+
+html.geocities {
+  --bg: #000022;
+  --surface: #000080;
+  --surface-2: #0000b0;
+  --sunken: #000000;
+  --line: #c0c0c0;
+  --line-strong: #ffffff;
+  --fg: #ffffff;
+  --fg-muted: #00ff00;
+  --fg-subtle: #00ffff;
+  --accent: #ff00ff;
+  --accent-hover: #ff66ff;
+  --accent-fg: #ffffff;
+  --accent-text: #ff66ff;
+  --secondary: #00ffff;
+  --secondary-text: #00ffff;
+  --success: #00ff00;
+  --warning: #ffff00;
+  --danger: #ff3333;
+  --info: #00ffff;
+  --focus: #ffff00;
+  --selection: #ff00ff;
+  --font-sans: 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', cursive;
+  --font-mono: 'Courier New', Courier, monospace;
+  --geo-rainbow: linear-gradient(
+    90deg,
+    #ff0000,
+    #ff9900,
+    #ffff00,
+    #00ff00,
+    #00ffff,
+    #3366ff,
+    #ff00ff,
+    #ff0000
+  );
+}
+
+/* A tiled night sky, the way every good homepage had one. */
+html.geocities body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1px 1px at 25px 35px, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 120px 80px, #ffff99 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 60px 150px, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 170px 20px, #99ccff 50%, transparent 51%),
+    radial-gradient(2px 2px at 185px 165px, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 90px 112px, #ff99ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 140px 190px, #fff 50%, transparent 51%);
+  background-size: 200px 200px;
+}
+
+html.geocities * {
+  border-radius: 0 !important;
+}
+
+/* Big rainbow headings with a hard drop shadow. */
+html.geocities h1,
+html.geocities .h-section {
+  background: var(--geo-rainbow);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(3px 3px 0 #000080);
+}
+html.geocities h3 {
+  color: #ffff00;
+}
+html.geocities .eyebrow {
+  color: #ff66ff;
+}
+
+/* Links look like links, and visited ones remember it. */
+html.geocities main a.link,
+html.geocities main a.link-arrow,
+html.geocities footer a {
+  color: #66ccff;
+  text-decoration: underline;
+}
+html.geocities main a.link:visited,
+html.geocities main a.link-arrow:visited,
+html.geocities footer a:visited {
+  color: #cc99ff;
+}
+
+/* Every button is a grey bevelled button. */
+html.geocities .btn {
+  border: 2px outset #ffffff !important;
+  background: #c0c0c0 !important;
+  color: #000000 !important;
+  font-family: Tahoma, 'MS Sans Serif', Geneva, sans-serif;
+  font-weight: 700;
+}
+html.geocities .btn:hover {
+  background: #d4d0c8 !important;
+}
+html.geocities .btn:active {
+  border-style: inset !important;
+}
+
+/* Boxes get a ridge, terminals and tables included. */
+html.geocities .term,
+html.geocities [class~='rounded-md'],
+html.geocities [data-comparison] table {
+  border: 3px ridge #c0c0c0 !important;
+}
+html.geocities header {
+  border-bottom: 3px ridge #c0c0c0;
+}
+html.geocities footer {
+  border-top: 4px solid;
+  border-image: var(--geo-rainbow) 1;
+}
+
+/* NEW! next to the docs, of course. */
+html.geocities header nav[aria-label='Primary'] a[href='/docs/']::after {
+  content: 'NEW!';
+  margin-left: 0.375rem;
+  padding: 0 0.25rem;
+  background: #ff0000;
+  color: #ffff00;
+  font-size: 0.625rem;
+  font-weight: 700;
+  vertical-align: super;
+}
+
+/* The pieces Geocities.astro adds. */
+.geo-marquee {
+  overflow: hidden;
+  border-bottom: 2px solid #ffff00;
+  background: #000000;
+  color: #ffff00;
+  font:
+    700 0.9375rem/2 'Comic Sans MS',
+    'Comic Neue',
+    cursive;
+  white-space: nowrap;
+}
+.geo-marquee-track {
+  display: inline-flex;
+}
+.geo-marquee-track > span {
+  padding-right: 3rem;
+}
+
+.geo-zone {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  margin: 3rem auto;
+  max-width: 46rem;
+  padding: 2rem 1.25rem;
+  border: 4px ridge #c0c0c0;
+  background: #000080;
+  color: #ffffff;
+  text-align: center;
+  font-family: 'Comic Sans MS', 'Comic Neue', cursive;
+}
+.geo-zone a {
+  color: #66ccff;
+  text-decoration: underline;
+}
+.geo-zone a:visited {
+  color: #cc99ff;
+}
+.geo-construction {
+  padding: 0.75rem 1.25rem;
+  border: 6px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #ffcc00 0 12px, #000000 12px 24px) 6;
+  background: #ffcc00;
+  color: #000000;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.geo-digits {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.geo-digits > span {
+  padding: 0.125rem 0.3rem;
+  border: 1px solid #555555;
+  background: #000000;
+  color: #00ff00;
+  font:
+    700 1.125rem 'Courier New',
+    monospace;
+}
+.geo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+/* The 88×31 buttons that lined the bottom of every page. */
+.geo-badges > span {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 31px;
+  border: 2px outset #ffffff;
+  font:
+    700 9px/1.1 Verdana,
+    Tahoma,
+    sans-serif;
+  text-align: center;
+}
+.geo-badges > span:nth-child(1) {
+  background: #000000;
+  color: #00ff00;
+}
+.geo-badges > span:nth-child(2) {
+  background: #c0c0c0;
+  color: #000080;
+}
+.geo-badges > span:nth-child(3) {
+  background: #ff6600;
+  color: #ffffff;
+}
+.geo-badges > span:nth-child(4) {
+  background: #ffffff;
+  color: #ff0000;
+}
+.geo-badges > span:nth-child(5) {
+  background: #000080;
+  color: #ffff00;
+}
+
+/* A media player window, and the way out. */
+.geo-window {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 60;
+  width: 15rem;
+  border: 2px outset #ffffff;
+  background: #c0c0c0;
+  color: #000000;
+  font:
+    0.75rem Tahoma,
+    'MS Sans Serif',
+    Geneva,
+    sans-serif;
+}
+.geo-window-title {
+  padding: 0.2rem 0.375rem;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #ffffff;
+  font-weight: 700;
+}
+.geo-window-body {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+.geo-window-body p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.geo-button {
+  padding: 0.25rem 0.625rem;
+  border: 2px outset #ffffff;
+  background: #c0c0c0;
+  color: #000000;
+  font:
+    700 0.75rem Tahoma,
+    'MS Sans Serif',
+    Geneva,
+    sans-serif;
+  cursor: pointer;
+}
+.geo-button:active {
+  border-style: inset;
+}
+.geo-exit {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+}
+@media (max-width: 40rem) {
+  .geo-window {
+    width: auto;
+    right: auto;
+  }
+  .geo-window-body p {
+    display: none;
+  }
+}
+
+.geo-sparkle {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  font-size: 0.875rem;
+  translate: -50% -50%;
+  text-shadow: 0 0 6px currentColor;
+  animation: geo-sparkle 1600ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.geocities h1,
+  html.geocities .h-section {
+    animation: geo-rainbow 4s linear infinite;
+  }
+  .geo-marquee-track {
+    animation: geo-marquee 28s linear infinite;
+  }
+  .geo-blink,
+  html.geocities header nav[aria-label='Primary'] a[href='/docs/']::after {
+    animation: geo-blink 1s steps(1) infinite;
+  }
+}
+@keyframes geo-rainbow {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes geo-marquee {
+  to {
+    translate: -50% 0;
+  }
+}
+@keyframes geo-blink {
+  50% {
+    visibility: hidden;
+  }
+}
+/* Each star twinkles, then falls and drifts (--dx, --dy, set per star) as it fades out. */
+@keyframes geo-sparkle {
+  20% {
+    opacity: 1;
+    scale: 1.2;
+  }
+  35% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: calc(-50% + var(--dx, 0px)) calc(-50% + var(--dy, 1.5rem));
+    scale: 0.2;
+    rotate: 90deg;
+  }
+}
+
+@media print {
+  .geo-marquee,
+  .geo-window,
+  .geo-exit,
+  .geo-sparkle {
+    display: none;
+  }
+}

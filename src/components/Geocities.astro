@@ -1,0 +1,328 @@
+---
+// Geocities mode, the easter egg: the site as a late-90s personal homepage.
+// Turn it on or off with the Konami code (↑ ↑ ↓ ↓ ← → ← → B A), or open any page with
+// ?geocities. It lasts for the tab's session. The console drops a hint for the curious.
+// BaseLayout sets html.geocities before the first paint; this adds the pieces that need markup.
+import '../styles/geocities.css';
+import { SITE } from '../lib/site.ts';
+
+const shout = [
+  '★彡 Welcome to Kedgr’s Homepage!!! 彡★',
+  'Deploy your containers on your OWN servers',
+  'Now with 100% more Go',
+  'Sign my guestbook!!!',
+  'You are surfing the World Wide Web',
+  '~*~ Thanks for visiting ~*~',
+]
+  .concat('')
+  .join('\u00a0\u00a0\u00a0★\u00a0\u00a0\u00a0')
+  .repeat(2);
+---
+
+<template id="geo-template">
+  <div class="geo-marquee" data-geo="top" aria-hidden="true">
+    <div class="geo-marquee-track">
+      <span>{shout}</span>
+      <span>{shout}</span>
+    </div>
+  </div>
+
+  <section class="geo-zone" data-geo="zone" aria-label="Guestbook and webring">
+    <p class="geo-construction">
+      <span class="geo-blink" aria-hidden="true">
+        🚧
+      </span>{' '}
+      THIS SITE IS UNDER CONSTRUCTION
+      <span class="geo-blink" aria-hidden="true">
+        🚧
+      </span>
+    </p>
+    <p>
+      You are visitor number <span class="geo-digits" data-geo-hits></span>
+    </p>
+    <p>
+      <a href={SITE.repo} target="_blank" rel="noopener">
+        ✍ Sign my guestbook
+      </a>{' '}
+      (it is a star on GitHub) ·{' '}
+      <a href={`${SITE.repo}/issues`} target="_blank" rel="noopener">
+        📧 E-mail me!
+      </a>{' '}
+      (it is the issues)
+    </p>
+    <nav aria-label="Webring">
+      « <a href="/">Prev</a> | 🕸️ The Self-Hosters Webring 🕸️ |
+      <a href="/docs/" data-geo-random>
+        Random
+      </a>{' '}
+      | <a href="/docs/">Next</a> »
+    </nav>
+    <div class="geo-badges" aria-hidden="true">
+      <span>
+        Y2K
+        <br />
+        COMPLIANT
+      </span>
+      <span>
+        BEST VIEWED
+        <br />
+        AT 800×600
+      </span>
+      <span>
+        HTML 3.2
+        <br />
+        CERTIFIED
+      </span>
+      <span>
+        NO FRAMES
+        <br />
+        NO WAY
+      </span>
+      <span>
+        ONE GO
+        <br />
+        BINARY
+      </span>
+    </div>
+    <p class="text-sm">
+      Last updated <span data-geo-date></span> · <span class="geo-blink">NEW!</span> Docs!
+    </p>
+  </section>
+
+  <div class="geo-window" data-geo="player" role="group" aria-label="Media player">
+    <p class="geo-window-title">♫ kedgr_theme.mid</p>
+    <div class="geo-window-body">
+      <button type="button" class="geo-button" data-geo-play>
+        ▶ Play
+      </button>
+      <p>Now playing: kedgr_theme.mid</p>
+    </div>
+  </div>
+
+  <button type="button" class="geo-button geo-exit" data-geo="exit" data-geo-exit>
+    ⏏ Back to the present
+  </button>
+</template>
+
+<script>
+  const ON = 'geocities';
+  const root = document.documentElement;
+  const template = document.querySelector<HTMLTemplateElement>('#geo-template')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let savedTitle = document.title;
+
+  function store(on: boolean) {
+    try {
+      if (on) sessionStorage.setItem(ON, '1');
+      else sessionStorage.removeItem(ON);
+    } catch {
+      // Private modes may refuse storage; the mode then lasts for this page only.
+    }
+  }
+
+  // --- The hit counter: one more visitor every page you see in the mode. ---
+  function hits() {
+    let n = 1999;
+    try {
+      n = Number(localStorage.getItem('geo-hits') ?? 1998) + 1;
+      localStorage.setItem('geo-hits', `${n}`);
+    } catch {}
+    return String(n).padStart(7, '0');
+  }
+
+  // --- The sparkle trail behind the mouse: a few stars at a time, each drifting off as it fades. ---
+  const sparkleColors = ['#ffff00', '#ff00ff', '#00ffff', '#ffffff', '#00ff00', '#ff9900'];
+  const SPARKLES_PER_MOVE = 1;
+  /** Enough for a long tail, few enough to stay light. */
+  const MAX_SPARKLES = 60;
+  let lastSparkle = 0;
+  const pick = <T,>(list: T[] | string) => list[Math.floor(Math.random() * list.length)];
+  const spread = (px: number) => `${Math.round((Math.random() * 2 - 1) * px)}px`;
+  function star(x: number, y: number) {
+    const s = document.createElement('span');
+    s.className = 'geo-sparkle';
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = pick('✦✧★☆*·');
+    s.style.left = `calc(${x}px + ${spread(10)})`;
+    s.style.top = `calc(${y}px + ${spread(10)})`;
+    s.style.color = pick(sparkleColors);
+    s.style.fontSize = `${(0.6 + Math.random() * 0.8).toFixed(2)}rem`;
+    s.style.setProperty('--dx', spread(28));
+    s.style.setProperty('--dy', `${Math.round(24 + Math.random() * 40)}px`);
+    s.style.animationDuration = `${Math.round(1300 + Math.random() * 900)}ms`;
+    document.body.append(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
+
+  /** Stars this far apart at most along a fast stroke, so the tail has no gaps. */
+  const GAP_PX = 44;
+  let lastX = 0;
+  let lastY = 0;
+  function sparkle(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || calm.matches) return;
+    const now = performance.now();
+    if (now - lastSparkle < 32) return;
+    // After a pause, or coming back into the window, start a fresh stroke.
+    const stroke = now - lastSparkle < 120;
+    lastSparkle = now;
+    const { clientX: x, clientY: y } = e;
+    // Fill the stretch the pointer covered since the last stars, one star per step.
+    const distance = stroke ? Math.hypot(x - lastX, y - lastY) : 0;
+    const steps = Math.min(12, Math.floor(distance / GAP_PX));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / (steps + 1);
+      star(lastX + (x - lastX) * t, lastY + (y - lastY) * t);
+    }
+    for (let i = 0; i < SPARKLES_PER_MOVE; i++) star(x, y);
+    lastX = x;
+    lastY = y;
+    const live = document.querySelectorAll('.geo-sparkle');
+    for (let i = 0; i < live.length - MAX_SPARKLES; i++) live[i].remove();
+  }
+
+  // --- kedgr_theme.mid: an original little square-wave tune, played only on a click. ---
+  const BEAT = 0.15;
+  // MIDI note numbers, one per eighth; 0 is a rest.
+  const melody = [
+    72, 76, 79, 84, 79, 76, 72, 76, 74, 77, 81, 86, 81, 77, 74, 77, 76, 79, 83, 88, 83, 79, 76, 79,
+    77, 76, 74, 72, 74, 79, 84, 0,
+  ];
+  const bass = [48, 48, 50, 50, 52, 52, 43, 48];
+  let audio: AudioContext | null = null;
+  let voices: OscillatorNode[] = [];
+  let stopTimer = 0;
+
+  const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
+  function tone(ctx: AudioContext, note: number, at: number, length: number, volume: number) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = hz(note);
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + length);
+    voices.push(osc);
+  }
+
+  function stopTune() {
+    voices.forEach((v) => {
+      try {
+        v.stop();
+      } catch {}
+    });
+    voices = [];
+    clearTimeout(stopTimer);
+    const button = document.querySelector<HTMLButtonElement>('[data-geo-play]');
+    if (button) button.textContent = '▶ Play';
+  }
+
+  function playTune(button: HTMLButtonElement) {
+    if (voices.length) return stopTune();
+    audio ??= new AudioContext();
+    void audio.resume();
+    const start = audio.currentTime + 0.05;
+    melody.forEach((note, i) => note && tone(audio!, note, start + i * BEAT, BEAT * 0.9, 0.05));
+    bass.forEach((note, i) => tone(audio!, note, start + i * BEAT * 4, BEAT * 3.6, 0.035));
+    button.textContent = '■ Stop';
+    stopTimer = window.setTimeout(stopTune, melody.length * BEAT * 1000 + 200);
+  }
+
+  // --- Putting the pieces on the page, and taking them away. ---
+  function mount() {
+    if (document.querySelector('[data-geo]')) return;
+    const parts = template.content.cloneNode(true) as DocumentFragment;
+    const top = parts.querySelector('[data-geo="top"]')!;
+    const zone = parts.querySelector('[data-geo="zone"]')!;
+    document.body.prepend(top);
+    const footer = document.querySelector('body > footer');
+    if (footer) footer.before(zone);
+    else document.body.append(zone);
+    document.body.append(parts);
+
+    const digits = zone.querySelector('[data-geo-hits]')!;
+    for (const d of hits()) {
+      const cell = document.createElement('span');
+      cell.textContent = d;
+      digits.append(cell);
+    }
+    const now = new Date();
+    zone.querySelector('[data-geo-date]')!.textContent =
+      `${now.getMonth() + 1}/${now.getDate()}/1999`;
+    // A random page from the footer's own links, for the webring.
+    const pages = [...document.querySelectorAll<HTMLAnchorElement>('footer a[href^="/"]')];
+    const random = zone.querySelector<HTMLAnchorElement>('[data-geo-random]')!;
+    if (pages.length) random.href = pages[Math.floor(Math.random() * pages.length)].href;
+
+    savedTitle = document.title;
+    document.title = `~*~ ${document.title} ~*~`;
+    document.addEventListener('pointermove', sparkle, { passive: true });
+  }
+
+  function unmount() {
+    stopTune();
+    document.querySelectorAll('[data-geo], .geo-sparkle').forEach((el) => el.remove());
+    document.title = savedTitle;
+    document.removeEventListener('pointermove', sparkle);
+  }
+
+  function set(on: boolean) {
+    store(on);
+    const apply = () => {
+      root.classList.toggle(ON, on);
+      if (on) mount();
+      else unmount();
+    };
+    if (document.startViewTransition && !calm.matches) document.startViewTransition(apply);
+    else apply();
+  }
+
+  // --- The trigger: the Konami code, anywhere but in a text field. ---
+  const CODE = [
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowLeft',
+    'ArrowRight',
+    'b',
+    'a',
+  ];
+  let step = 0;
+  document.addEventListener('keydown', (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('input, textarea, select, [contenteditable]')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === CODE[step]) step++;
+    // A third ↑ still leaves you two ↑ into the code.
+    else if (key === 'ArrowUp') step = step === 2 ? 2 : 1;
+    else step = 0;
+    if (step === CODE.length) {
+      step = 0;
+      set(!root.classList.contains(ON));
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    const play = target.closest<HTMLButtonElement>('[data-geo-play]');
+    if (play) playTune(play);
+    if (target.closest('[data-geo-exit]')) set(false);
+  });
+
+  if (root.classList.contains(ON)) mount();
+
+  try {
+    if (!sessionStorage.getItem('geo-hint')) {
+      sessionStorage.setItem('geo-hint', '1');
+      console.log(
+        '%cpsst… ↑ ↑ ↓ ↓ ← → ← → B A',
+        'color:#ff00ff;font:700 14px "Comic Sans MS",cursive',
+      );
+    }
+  } catch {}
+</script>

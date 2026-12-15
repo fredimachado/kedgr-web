@@ -39,7 +39,8 @@ const sizes = {
 const iconSize = { sm: 14, md: 16, lg: 16 }[size];
 
 const classes = [
-  'inline-flex items-center justify-center rounded-sm font-medium tracking-[-0.01em] whitespace-nowrap select-none',
+  // `btn` has no style of its own; the Geocities easter egg dresses every button by it.
+  'btn inline-flex items-center justify-center rounded-sm font-medium tracking-[-0.01em] whitespace-nowrap select-none',
   'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
   'disabled:pointer-events-none disabled:opacity-50',
   variants[variant],
