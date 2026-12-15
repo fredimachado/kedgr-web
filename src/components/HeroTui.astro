@@ -1,6 +1,8 @@
 ---
 // A still of `kedgr ui`, drawn as text so it stays sharp at any width. It mirrors the first frame
-// of the recording further down the page, and is one image to assistive tech.
+// of the recording further down the page, and is one image to assistive tech. While it is in view
+// it ticks like the real thing: the apps view reads the agent every 3 seconds, so "updated" counts
+// 0, 1, 2 and starts again.
 const key = 'text-accent-text';
 const deploys = [
   ['26m ago', '0.1.1-alpha.141 · sha256:b4352e5e', 'commit 3143e99b0a9…', false],
@@ -95,10 +97,14 @@ const keys = [
       </div>
       <div class="flex justify-between px-1 pt-2">
         <span class="flex gap-3">
-          <span class="text-success">● connected</span>
+          <span class="text-success">
+            <span class="tui-live">●</span> connected
+          </span>
           <span>│ unlocked │ 0 pending</span>
         </span>
-        <span>updated 2s ago</span>
+        <span>
+          updated <span data-tui-ago>2</span>s ago
+        </span>
       </div>
       <p class="flex gap-4 px-1">
         {keys.map(([k, what]) => (
@@ -110,3 +116,32 @@ const keys = [
     </div>
   </div>
 </div>
+
+<style>
+  /* The connection light breathes, slowly enough to stay in the background. */
+  :global(.motion) .tui-live {
+    animation: tui-live 2.4s ease-in-out infinite;
+  }
+  @keyframes tui-live {
+    50% {
+      opacity: 0.45;
+    }
+  }
+</style>
+
+<script>
+  const ago = document.querySelector<HTMLElement>('[data-tui-ago]');
+  if (ago && document.documentElement.classList.contains('motion')) {
+    let seconds = 2;
+    let timer = 0;
+    const tick = () => {
+      seconds = (seconds + 1) % 3;
+      ago.textContent = `${seconds}`;
+    };
+    // Only while it is on screen.
+    new IntersectionObserver(([entry]) => {
+      clearInterval(timer);
+      if (entry.isIntersecting) timer = window.setInterval(tick, 1000);
+    }).observe(ago);
+  }
+</script>

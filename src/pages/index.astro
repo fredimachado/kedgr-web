@@ -22,13 +22,17 @@ const installPs1 = new URL('/install.ps1', Astro.site).href;
 
 const deploy: TerminalLine[] = [
   { kind: 'cmd', text: 'kedgr deploy -e prod --version sha256:<64 hex characters>' },
-  { kind: 'out', parts: [{ text: '==> deploy postgres', tone: 'accent' }] },
+  { kind: 'out', parts: [{ text: '==> deploy postgres', tone: 'accent' }], wait: 0.2 },
   { kind: 'out', text: '...', tone: 'dim' },
-  { kind: 'out', parts: [{ text: '==> deploy redis', tone: 'accent' }] },
+  { kind: 'out', parts: [{ text: '==> deploy redis', tone: 'accent' }], wait: 0.5 },
   { kind: 'out', text: '...', tone: 'dim' },
-  { kind: 'out', parts: [{ text: '==> deploy api (sha256:<64 hex characters>)', tone: 'accent' }] },
+  {
+    kind: 'out',
+    parts: [{ text: '==> deploy api (sha256:<64 hex characters>)', tone: 'accent' }],
+    wait: 0.5,
+  },
   { kind: 'out', text: '...', tone: 'dim' },
-  { kind: 'out', parts: [{ text: 'postgres  ' }, { text: 'succeeded', tone: 'ok' }] },
+  { kind: 'out', parts: [{ text: 'postgres  ' }, { text: 'succeeded', tone: 'ok' }], wait: 0.7 },
   { kind: 'out', parts: [{ text: 'redis  ' }, { text: 'succeeded', tone: 'ok' }] },
   { kind: 'out', parts: [{ text: 'api  ' }, { text: 'succeeded', tone: 'ok' }] },
 ];
@@ -536,7 +540,7 @@ const plain = (text: string) => text.replace(/`/g, '');
         .
       </p>
     </div>
-    <div class="mt-12 w-full max-w-[67.5rem] lg:mt-16">
+    <div data-reveal class="mt-12 w-full max-w-[67.5rem] lg:mt-16">
       <HeroTui />
     </div>
   </Container>
@@ -606,7 +610,12 @@ const plain = (text: string) => text.replace(/`/g, '');
           The first deploy <Icon name="arrow-right" size={16} />
         </a>
       </div>
-      <Terminal title="Scripted deploy (digest), from the user guide" lines={deploy} class="my-0" />
+      <Terminal
+        title="Scripted deploy (digest), from the user guide"
+        lines={deploy}
+        typed
+        class="my-0"
+      />
     </div>
   </Section>
 
@@ -919,7 +928,10 @@ const plain = (text: string) => text.replace(/`/g, '');
 
   <!-- Comparison -->
   <Section id="compare" rule>
-    <header class="mb-10 flex flex-col gap-6 lg:mb-12 lg:flex-row lg:items-end lg:justify-between lg:gap-20">
+    <header
+      data-reveal
+      class="mb-10 flex flex-col gap-6 lg:mb-12 lg:flex-row lg:items-end lg:justify-between lg:gap-20"
+    >
       <div class="flex max-w-3xl flex-col gap-4">
         <p class="eyebrow">How it compares</p>
         <h2 id="compare-title" class="h-section">
@@ -950,7 +962,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       rows={rows}
       minWidth="65rem"
     />
-    <p class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-fg-muted">
+    <p data-reveal class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-fg-muted">
       <span class="inline-flex items-center gap-1.5">
         <Icon name="check" size={14} strokeWidth={2.5} class="text-success" />
         Yes
@@ -970,7 +982,7 @@ const plain = (text: string) => text.replace(/`/g, '');
       <span>Point at a mark, or tap it, to read the detail.</span>
     </p>
     <div class="mt-10 grid gap-6 md:grid-cols-2 lg:gap-8">
-      <Card padding="lg">
+      <Card padding="lg" data-reveal="">
         <h3 class="flex items-center gap-3 text-lg/7 font-medium tracking-tight">
           <span class="size-2 rounded-full bg-success" aria-hidden="true"></span>
           Choose Kedgr when
@@ -982,7 +994,7 @@ const plain = (text: string) => text.replace(/`/g, '');
           small binary.
         </p>
       </Card>
-      <Card padding="lg" class="bg-transparent!">
+      <Card padding="lg" class="bg-transparent!" data-reveal="">
         <h3 class="flex items-center gap-3 text-lg/7 font-medium tracking-tight">
           <span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>
           Do not choose Kedgr when

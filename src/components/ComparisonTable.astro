@@ -58,21 +58,24 @@ const glyphs = {
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr class="border-t border-line">
+          <tr data-reveal="cells" class="border-t border-line">
             <th
               scope="row"
               class="sticky left-0 z-10 w-40 bg-bg py-4 pr-4 text-left align-top font-medium"
             >
-              {row.feature}
-              {row.note && (
-                <span class="mt-0.5 block text-xs font-normal text-fg-muted">{row.note}</span>
-              )}
+              <span class="cmp-in cmp-text block" style="--i:0">
+                {row.feature}
+                {row.note && (
+                  <span class="mt-0.5 block text-xs font-normal text-fg-muted">{row.note}</span>
+                )}
+              </span>
             </th>
-            {columns.map((c) => {
+            {columns.map((c, ci) => {
               const value = row.values[c.key] ?? 'no';
               const mark = typeof value === 'object' ? value.mark : value;
               const detail = typeof value === 'object' ? value.text : undefined;
               const glyph = glyphs[mark as Mark];
+              const order = `--i:${ci + 1}`;
               return (
                 <td class:list={['px-4 py-4 align-top', c.highlight && 'bg-surface']}>
                   {glyph && detail ? (
@@ -80,8 +83,9 @@ const glyphs = {
                     <button
                       type="button"
                       data-tip={detail}
+                      style={order}
                       class:list={[
-                        '-m-1.5 grid size-8 cursor-default place-items-center rounded-sm hover:bg-surface-2',
+                        'cmp-in cmp-mark -m-1.5 grid size-8 cursor-default place-items-center rounded-sm hover:bg-surface-2',
                         glyph.cls,
                       ]}
                     >
@@ -91,12 +95,21 @@ const glyphs = {
                       </span>
                     </button>
                   ) : glyph ? (
-                    <span class:list={['inline-grid place-items-center', glyph.cls]}>
+                    <span
+                      style={order}
+                      class:list={['cmp-in cmp-mark inline-grid place-items-center', glyph.cls]}
+                    >
                       <Icon name={glyph.icon} size={18} strokeWidth={2.5} />
                       <span class="sr-only">{glyph.text}</span>
                     </span>
                   ) : (
-                    <span class={c.highlight ? 'font-medium text-fg' : 'text-fg-muted'}>
+                    <span
+                      style={order}
+                      class:list={[
+                        'cmp-in cmp-text inline-block',
+                        c.highlight ? 'font-medium text-fg' : 'text-fg-muted',
+                      ]}
+                    >
                       {value}
                     </span>
                   )}
@@ -116,6 +129,41 @@ const glyphs = {
     class="fixed top-0 left-0 z-50 w-max max-w-72 rounded-sm border border-line-strong bg-surface-2 px-3 py-2 text-sm text-fg shadow-lg"
   ></div>
 </div>
+
+<style>
+  /* Each row's cells arrive left to right as the row scrolls into view (src/scripts/reveal.ts):
+     marks pop into place, text fades in. Rows that enter together follow one another. */
+  :global(.motion [data-reveal='cells']:not(.revealed)) .cmp-in {
+    opacity: 0;
+  }
+  :global(.motion [data-reveal='cells'].revealed:not(.reveal-instant)) .cmp-in {
+    animation-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * 45ms);
+  }
+  :global(.motion [data-reveal='cells'].revealed:not(.reveal-instant)) .cmp-mark {
+    animation-name: cmp-pop;
+    animation-duration: 480ms;
+    animation-timing-function: var(--ease-pop);
+    animation-fill-mode: backwards;
+  }
+  :global(.motion [data-reveal='cells'].revealed:not(.reveal-instant)) .cmp-text {
+    animation-name: cmp-fade;
+    animation-duration: 400ms;
+    animation-timing-function: var(--ease-enter);
+    animation-fill-mode: backwards;
+  }
+  @keyframes cmp-pop {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+  @keyframes cmp-fade {
+    from {
+      opacity: 0;
+      translate: 0 0.25rem;
+    }
+  }
+</style>
 
 <script>
   document.querySelectorAll<HTMLElement>('[data-comparison]').forEach((root) => {

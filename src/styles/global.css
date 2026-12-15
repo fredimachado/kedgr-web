@@ -82,6 +82,8 @@
   /* Things that arrive: a fast start that settles into place. */
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-reveal: 640ms;
+  /* A small overshoot, for marks that pop into place. */
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --breakpoint-xs: 30rem;
 }
@@ -212,6 +214,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -220,16 +223,17 @@
 
 /*
  * Scroll reveals (src/scripts/reveal.ts). An element with data-reveal rises into place when it
- * scrolls into view; with data-reveal="group" its children do, one after another. Nothing is
+ * scrolls into view; with data-reveal="group" its children do, one after another. Any other value
+ * only gets the classes, for its component to style (a terminal, the comparison). Nothing is
  * hidden unless <html> has `motion`, which BaseLayout sets before the first paint only when
  * scripts run and reduced motion is off. Print always shows everything.
  */
 @media screen {
-  .motion [data-reveal]:not(.revealed, [data-reveal='group']),
+  .motion [data-reveal='']:not(.revealed),
   .motion [data-reveal='group']:not(.revealed) > * {
     opacity: 0;
   }
-  .motion [data-reveal].revealed:not(.reveal-instant, [data-reveal='group']),
+  .motion [data-reveal=''].revealed:not(.reveal-instant),
   .motion [data-reveal='group'].revealed:not(.reveal-instant) > * {
     animation: reveal var(--duration-reveal) var(--ease-enter) backwards;
     animation-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * var(--reveal-stagger, 70ms));
@@ -241,6 +245,22 @@
     opacity: 0;
     translate: 0 1rem;
   }
+}
+
+/*
+ * Moving between pages: the browser cross-fades the page while the header (and on wide screens
+ * the docs sidebar, DocsLayout.astro) stays put. Browsers without cross-document view transitions
+ * just load the page.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-standard);
 }
 
 /* Icons used from CSS (copy button, callouts), generated from Lucide. */

@@ -23,7 +23,7 @@ const owner = primaryNav
 const active = (href: string) => (owner?.href === href ? true : undefined);
 ---
 
-<header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
+<header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl [view-transition-name:site-header]">
   <div class="mx-auto flex h-17 max-w-[90rem] items-center gap-4 px-5 md:gap-8 md:px-10 xl:px-20">
     <a href="/" class="rounded-sm" aria-label="Kedgr, home">
       <Logo />

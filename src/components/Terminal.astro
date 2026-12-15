@@ -8,7 +8,14 @@ export type Tone = 'ok' | 'warn' | 'err' | 'dim' | 'accent' | 'info';
 export type TerminalPart = { text: string; tone?: Tone };
 export type TerminalLine =
   | { kind: 'cmd'; text: string }
-  | { kind: 'out'; text?: string; tone?: Tone; parts?: TerminalPart[] }
+  | {
+      kind: 'out';
+      text?: string;
+      tone?: Tone;
+      parts?: TerminalPart[];
+      /** With `typed`, extra seconds before this line appears, as if the command were working. */
+      wait?: number;
+    }
   | { kind: 'blank' };
 
 interface Props {
@@ -16,7 +23,10 @@ interface Props {
   /** Window title, e.g. "~/todo". */
   title?: string;
   prompt?: string;
-  /** Type each command out, one after the other. Off by default; reduced motion shows it all at once. */
+  /**
+   * Type each command out, one after the other, once the terminal scrolls into view. Off by
+   * default; reduced motion shows it all at once.
+   */
   typed?: boolean;
   class?: string;
 }
@@ -28,6 +38,7 @@ const commands = lines.flatMap((l) => (l.kind === 'cmd' ? [l.text] : []));
 // Delay of each line, so commands type in order and output appears after its command.
 let clock = 0.3;
 const timed = lines.map((line) => {
+  if (line.kind === 'out' && line.wait) clock += line.wait;
   const delay = clock;
   if (line.kind === 'cmd') clock += line.text.length * 0.03 + 0.25;
   else clock += 0.12;
@@ -35,7 +46,11 @@ const timed = lines.map((line) => {
 });
 ---
 
-<figure data-copy-root class:list={['term my-6 overflow-hidden rounded-md text-left', className]}>
+<figure
+  data-copy-root
+  data-reveal={typed ? '' : undefined}
+  class:list={['term my-6 overflow-hidden rounded-md text-left', className]}
+>
   <figcaption class="term-bar">
     <span class="term-dots" aria-hidden="true">
       <i></i>
@@ -196,6 +211,10 @@ const timed = lines.map((line) => {
   }
   .term-fade {
     animation: term-fade 160ms ease-out var(--delay) both;
+  }
+  /* The typing waits until the terminal is in view (src/scripts/reveal.ts). */
+  :global(.motion .term:not(.revealed)) :is(.term-type, .term-fade) {
+    animation-play-state: paused;
   }
   @keyframes term-type {
     from {
