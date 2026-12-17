@@ -29,10 +29,11 @@ Node 24 (`.nvmrc`).
 
 ## Pages
 
-- `/` the home page. Every claim on it is in the kedgr README or user guide. Its live preview
+- `/` introduces the CLI, private networking and terminal UI. Its live preview
   (`src/lib/manifest-preview.ts`) builds the todo app's `kedgr.yml` from the parts a visitor picks.
   `npm run check:preview` runs `kedgr config validate` on all 64 combinations; it needs a Kedgr CLI,
   so CI does not run it.
+- `/compare/` compares Kedgr with five other deployment tools. Keep its sources and dates in sync with [Kedgr’s comparison](https://github.com/fredimachado/kedgr/blob/main/docs/comparison.md).
 - `/docs/` the docs landing page, and `/docs/<slug>/` for each page (47 pages, four groups).
 - `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page, in
   `src/design`. `npm run dev` serves them. The built site does not have them (see `designPages` in

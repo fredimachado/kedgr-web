@@ -1,0 +1,62 @@
+---
+import Tabs from './Tabs.astro';
+import Icon from './Icon.astro';
+
+const views = [
+  {
+    id: 'apps',
+    label: 'Apps',
+    description:
+      'Compare replica counts, health, image versions and backup status across three apps.',
+  },
+  {
+    id: 'logs',
+    label: 'Logs',
+    description: 'Follow API requests across replicas and spot a slow database query.',
+  },
+  {
+    id: 'server',
+    label: 'Server',
+    description: 'Check disk usage and see which containers use the most CPU and memory.',
+  },
+  {
+    id: 'approvals',
+    label: 'Approvals',
+    description: 'Review a pending API deployment alongside approved and expired requests.',
+  },
+];
+---
+
+<div class="mx-auto max-w-[67.5rem]">
+  <Tabs id="tui" label="Terminal views" tabs={views}>
+    {views.map(({ id, label, description }) => (
+      <figure slot={id}>
+        <a
+          href={`/media/${id}.png`}
+          aria-label={`Open full-size ${label} screenshot`}
+          class="block cursor-zoom-in"
+        >
+          <img
+            src={`/media/${id}.png`}
+            alt={`${label} tab in the demo production environment`}
+            width="1744"
+            height="768"
+            loading="lazy"
+            decoding="async"
+            class="block h-auto w-full"
+          />
+        </a>
+        <figcaption class="px-2 pt-4 pb-1 text-sm text-fg-muted">{description}</figcaption>
+      </figure>
+    ))}
+  </Tabs>
+  <div class="flex flex-wrap justify-center gap-x-8 gap-y-3">
+    <a class="link-arrow" href="/media/terminal-ui.gif">
+      <Icon name="play" />
+      Watch the recording
+    </a>
+    <a class="link-arrow" href="/docs/the-terminal-ui/">
+      Terminal UI guide <Icon name="arrow-right" />
+    </a>
+  </div>
+</div>
