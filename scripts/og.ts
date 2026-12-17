@@ -9,10 +9,7 @@ const width = 1200;
 const height = 630;
 
 // Keep these lines in sync with the headline in src/pages/index.astro.
-export const OG_HEADLINE: readonly [string, string] = [
-  'Dock your containers.',
-  'Run your servers.',
-];
+export const OG_HEADLINE: readonly [string, string] = ['All your servers.', 'One terminal.'];
 
 export function escapeHtml(text: string) {
   return text

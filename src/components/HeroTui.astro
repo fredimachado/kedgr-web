@@ -1,6 +1,6 @@
 ---
 // A still of `kedgr ui`, drawn as text so it stays sharp at any width. It mirrors the first frame
-// of the recording further down the page, and is one image to assistive tech. While it is in view
+// of the linked recording and acts as one image for assistive tech. While it is in view
 // it ticks like the real thing: the apps view reads the agent every 3 seconds, so "updated" counts
 // 0, 1, 2 and starts again.
 const key = 'text-accent-text';
@@ -19,10 +19,20 @@ const keys = [
 ];
 ---
 
+<!-- On phones the full-width Server capture fits without clipping the sides. -->
+<a class="block md:hidden" href="#terminal-ui" aria-label="Explore the terminal UI">
+  <img
+    src="/media/server.png"
+    alt="Server resource usage in kedgr ui"
+    width="1744"
+    height="768"
+    class="w-full rounded-t-md border border-b-0 border-line"
+  />
+</a>
 <div
   role="img"
   aria-label="The kedgr ui Apps tab for the dev environment: the admin app is healthy with 1 of 1 replicas running, and its three most recent deploys succeeded."
-  class="overflow-hidden rounded-t-md border border-b-0 border-line bg-sunken text-left"
+  class="hidden overflow-hidden md:block rounded-t-md border border-b-0 border-line bg-sunken text-left"
 >
   <div class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
     <span class="flex gap-1.5">

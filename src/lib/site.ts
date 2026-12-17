@@ -1,20 +1,20 @@
 export const SITE = {
   name: 'Kedgr',
-  tagline: 'Deploy and run apps on your own Docker servers.',
+  tagline: 'Deploy and manage Docker apps from one terminal.',
   description:
-    'Kedgr deploys and runs apps on your own Docker servers. One Go binary is the agent on the server, the CLI, a terminal UI and an MCP server for AI agents.',
+    'Deploy Docker apps across your own servers with one CLI. Keep your servers private, automate backups and monitor your apps from the terminal.',
   repo: 'https://github.com/fredimachado/kedgr',
   examples: 'https://github.com/fredimachado/kedgr-examples',
   releases: 'https://github.com/fredimachado/kedgr/releases',
-  /** The latest release, as the README names it. */
-  release: 'v3.0.0',
+  /** Latest stable release on GitHub. */
+  release: 'v3.1.0',
 } as const;
 
 export type NavLink = { label: string; href: string; external?: boolean };
 
 export const primaryNav: NavLink[] = [
   { label: 'Docs', href: '/docs/' },
-  { label: 'Compare', href: '/#compare' },
+  { label: 'Compare', href: '/compare/' },
   { label: 'Releases', href: SITE.releases, external: true },
 ];
 
@@ -46,6 +46,10 @@ export const footerLinks: { title: string; links: NavLink[] }[] = [
   },
   {
     title: 'This site',
-    links: [{ label: 'How Kedgr compares', href: '/#compare' }],
+    links: [
+      { label: 'Why Kedgr', href: '/#why' },
+      { label: 'Terminal UI', href: '/#terminal-ui' },
+      { label: 'How Kedgr compares', href: '/compare/' },
+    ],
   },
 ];

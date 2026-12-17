@@ -1,5 +1,4 @@
 ---
-// The home page. Every claim here comes from the kedgr README or the user guide.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Container from '../components/Container.astro';
 import Section from '../components/Section.astro';
@@ -8,14 +7,14 @@ import Card from '../components/Card.astro';
 import CopyCommand from '../components/CopyCommand.astro';
 import Tabs from '../components/Tabs.astro';
 import Terminal, { type TerminalLine } from '../components/Terminal.astro';
-import HowItWorks from '../components/HowItWorks.astro';
+import PrivateNetwork from '../components/PrivateNetwork.astro';
+import TerminalShowcase from '../components/TerminalShowcase.astro';
 import HeroTui from '../components/HeroTui.astro';
 import ManifestPreview from '../components/ManifestPreview.astro';
-import ComparisonTable, { type Column, type Row } from '../components/ComparisonTable.astro';
 import Icon from '../components/Icon.astro';
 import { SITE } from '../lib/site.ts';
 
-const readme = `${SITE.repo}/blob/main/README.md`;
+const installation = `${SITE.repo}/blob/main/docs/installation.md#manual-installation`;
 // The install scripts are this site's own files: public/install.sh and public/install.ps1.
 const installSh = new URL('/install.sh', Astro.site).href;
 const installPs1 = new URL('/install.ps1', Astro.site).href;
@@ -37,438 +36,49 @@ const deploy: TerminalLine[] = [
   { kind: 'out', parts: [{ text: 'api  ' }, { text: 'succeeded', tone: 'ok' }] },
 ];
 
-const opinions = [
-  [
-    'One agent per cluster',
-    'One agent on the manager hosts any number of (project, environment) pairs, of one or several projects. Additional servers in a multi-server Swarm cluster run a small `kedgr node` service. Each hosted environment has its own secrets and tokens. There is no central control plane.',
-  ],
-  [
-    'Swarm for stateless apps, Compose for stateful ones',
-    'Image apps run as Docker Swarm services, even on one server, for rolling updates and rollback. Databases and caches are Compose apps, and a `stateful` one is never recreated unless a command names it.',
-  ],
-  [
-    'CI builds, Kedgr deploys',
-    'Kedgr never builds an image. It deploys images that already exist in a registry, pinned by digest.',
-  ],
-  [
-    'Protected environments pin by digest',
-    'A tag can move. On a `protected` environment the agent admits only a `sha256:` digest. A human administrator can pick a tag in the CLI. After checkout is frozen the CLI resolves it once, shows the full digest and plan, and asks before admission.',
-  ],
-  [
-    "The manifest lives in the app's repository",
-    'YAML: a base file plus one overlay per environment. Every deploy sends the manifest of the commit it deploys. Nothing is configured by hand on the server.',
-  ],
-  [
-    'A private agent API',
-    'The agent listens on one private address (a VPN such as WireGuard or Tailscale) and every request carries a scoped token. It is never meant to be on the public internet.',
-  ],
-  [
-    'Secrets stay in the agent',
-    'They are encrypted on the server, write-only from the CLI, and the manifest names them without holding values.',
-  ],
-  [
-    'No bundled proxy',
-    'Public traffic enters through a Cloudflare Tunnel that Kedgr can manage for you (tunnel, connector, hostnames and DNS records), or through an ingress app you run yourself.',
-  ],
-  [
-    'AI agents are first-class users',
-    'They get their own tokens. On a protected environment, what an agent asks for is held until a person approves it.',
-  ],
-] as const;
-
 const features = [
   [
-    'Zero-downtime image deploys',
-    'The new version starts beside the old one, must pass its health check, then takes traffic. A failed rollout rolls back to the previous digest by itself.',
+    'layers',
+    'Deployments',
+    'Run migrations, roll out new images with health checks and roll back automatically if an image update fails.',
+    '/docs/ship-a-new-version-of-the-api/',
   ],
   [
-    'Public hostnames through Cloudflare',
-    'A hostname is one line in the manifest. Kedgr creates the Cloudflare Tunnel, runs its connector, and adds the route and DNS record. The connector only connects out, and publishes no port.',
-  ],
-  [
-    'Release history and rollback',
-    'Each release records the commit and the requested tag, and `kedgr rollback` goes back to any recorded release.',
-  ],
-  [
-    'Every app, in order',
-    '`kedgr deploy` with no app deploys every app of the manifest in `depends_on` order.',
-  ],
-  [
-    'List tags and promote',
-    '`kedgr versions` lists registry tags. `kedgr promote` deploys what another environment already runs, after confirmation.',
-  ],
-  ['Migrations, hooks and a lock', 'Migration and hook steps around a deploy, and a deploy lock.'],
-  [
-    'Logs and metrics',
-    'Live logs with per-replica filtering, CPU, memory and disk metrics, and OpenTelemetry export.',
-  ],
-  [
-    'Health probes and alerts',
-    'HTTP, TCP and service probes, and built-in checks for disk, memory, restart loops, apps that are down, overdue backups, the tunnel and refused or expiring credentials. Alerts go to Telegram or an HTTP webhook.',
-  ],
-  [
-    'Drift warnings',
-    'Every five minutes Kedgr compares what Docker runs with the applied release, and warns about a change made by hand. The next deploy puts it back.',
-  ],
-  [
-    'Scheduled and one-off commands',
-    'Commands on a schedule inside app containers. `kedgr exec` runs one in a running container, and `kedgr run` runs a one-off task in a new container.',
-  ],
-  [
-    'Volume backups',
-    'Backups to S3-compatible storage, encrypted on the server before upload if you ask, with restore. Snapshots of the agent’s own state let you rebuild a lost server.',
-  ],
-  [
-    'Adopt what already runs',
-    'Kedgr can take over a Swarm service or Compose app that another tool deployed, without recreating it. A dry run shows the differences first.',
-  ],
-  [
-    'Guided server setup',
-    'Installs Docker, Swarm, the agent and `kedgr node` across a multi-server Swarm cluster, over SSH. Setup reads the servers from the manifest and saves the admin token in your OS credential store when available.',
-  ],
-  [
-    'A terminal UI',
-    '`kedgr ui` for apps, logs, server metrics and approvals, with restart, rollback and approve from the keyboard.',
-  ],
-  [
-    'An MCP server and a skill',
-    '`kedgr mcp` has the same permissions and the same holds as the CLI. `kedgr skill install` gives your AI agent the Kedgr workflows.',
-  ],
-] as const;
-// The five features the page draws a picture for, in the order of the pictures. The rest are a list.
-const pictured: string[] = [
-  'Zero-downtime image deploys',
-  'Public hostnames through Cloudflare',
-  'Release history and rollback',
-  'Health probes and alerts',
-  'An MCP server and a skill',
-];
-const tiles = pictured.map((title) => features.find((f) => f[0] === title)!);
-const others = features.filter((f) => !pictured.includes(f[0]));
-const half = Math.ceil(others.length / 2);
-
-const facts = [
-  ['1 binary', 'Agent, CLI, terminal UI and MCP server. Written in Go.'],
-  ['0 web UIs', 'No web dashboard and no control plane to host. One agent per cluster.'],
-  ['sha256:', 'Protected environments admit only a digest. A tag can move.'],
-  ['MIT', 'Licensed, with the source on GitHub.'],
-] as const;
-
-const steps = [
-  [
-    'Install the CLI',
-    'with the install script: it downloads the release binary, checks it against checksums.txt and puts it on your PATH.',
-    '/#install',
-  ],
-  [
-    'Write a manifest',
-    'in your repository: a base file and one overlay per environment.',
-    '/docs/write-the-manifest/',
-  ],
-  [
-    'Set up the server',
-    'Name the server once in the manifest (servers, its SSH destination and private address), then run kedgr setup -e prod from that directory — no --host or --listen. Preview with --dry-run.',
-    '/docs/prepare-a-server-and-set-it-up/',
-  ],
-  [
-    'Fill in any missing secrets',
-    'At a terminal, setup generates eligible secrets and prompts for the rest without echoing them. Run kedgr secret set -e prod to resume.',
-    '/docs/registry-credentials-and-secrets/',
-  ],
-  [
-    'Deploy',
-    'In CI, give the digest the build printed. At a terminal, a human admin can give a tag on a clean checkout, review the digest and confirm. Use kedgr versions to list tags, or kedgr promote to ship what another environment already runs.',
-    '/docs/the-first-deploy/',
-  ],
-  [
-    'Put it on the internet',
-    'Optional. Add hostnames to a role, store a Cloudflare API token, and run kedgr ingress apply -e prod. Kedgr creates the tunnel, its connector, the routes and the DNS records, and each deploy keeps them in step.',
+    'lock-keyhole',
+    'Private networking',
+    'Choose which apps get public hostnames. Kedgr can manage Cloudflare Tunnels and DNS records for you.',
     '/docs/put-it-on-the-internet/',
   ],
-] as const;
-
-// Cells are the README's, word for word. "—" means the documentation checked does not say.
-const columns: Column[] = [
-  { key: 'kedgr', label: 'Kedgr', highlight: true },
-  { key: 'kamal', label: 'Kamal' },
-  { key: 'dokploy', label: 'Dokploy' },
-  { key: 'coolify', label: 'Coolify' },
-  { key: 'dokku', label: 'Dokku' },
-  { key: 'caprover', label: 'CapRover' },
-];
-const marks = { y: 'yes', p: 'partial', n: 'no', u: 'unknown' } as const;
-// `codes` has one letter per column: y yes, p partly, n no, u the documentation does not say. The
-// row then shows marks, and its text when a reader points at one. Without `codes` it shows the text.
-const row = (
-  feature: string,
-  v: [string, string, string, string, string, string],
-  codes?: string,
-): Row => ({
-  feature,
-  values: Object.fromEntries(
-    columns.map((c, i) => {
-      if (!codes) return [c.key, v[i]];
-      const mark = marks[codes[i] as keyof typeof marks];
-      if (!mark || (v[i] === '—') !== (mark === 'unknown'))
-        throw new Error(`${feature}: wrong mark for ${c.label}`);
-      return [
-        c.key,
-        { mark, text: v[i] === '—' ? 'The documentation checked does not say.' : v[i] },
-      ];
-    }),
-  ),
-});
-const rows: Row[] = [
-  row(
-    'Multi-server',
-    [
-      'Yes: Swarm clusters with one agent on the manager and kedgr node on workers and extra managers. kedgr setup joins and labels every server in the manifest, with per-app and per-role placement',
-      'Yes, a list of hosts',
-      'Remote servers, or Swarm nodes',
-      'Yes, standalone servers. Swarm is deprecated',
-      'One server, or the k3s scheduler',
-      'Yes, Swarm nodes',
-    ],
-    'yyyypy',
-  ),
-  row(
-    'Zero-downtime deploys',
-    [
-      'New version starts first and must pass its health check',
-      'kamal-proxy switches traffic once the new container answers GET /up',
-      'With a health check you configure, via Swarm',
-      'Rolling update. Not for Compose apps, and no guarantee',
-      'Health checks, then traffic switches',
-      'Documented, with health checks and update settings',
-    ],
-    'yyypyy',
-  ),
-  row(
-    'Rollback',
-    [
-      'Automatic when a rollout fails. kedgr rollback to any recorded release',
-      'kamal rollback VERSION, from old containers kept for 3 days by default',
-      'Swarm rollback on failed health checks, and manual to a stored image',
-      'Manual, to a retained image',
-      '—',
-      'Revert in Version History',
-    ],
-    'yyyyuy',
-  ),
-  row(
-    'Public ingress and TLS',
-    [
-      'Automated Cloudflare Tunnel setup (tunnel, connector, hostnames and DNS records). No proxy on the server',
-      'kamal-proxy, with Let’s Encrypt on a single server',
-      'Traefik. Cloudflare Tunnel by a manual guide',
-      'Traefik (default), Caddy, or your own. Cloudflare Tunnel by a manual guide',
-      'nginx by default. Caddy, HAProxy, OpenResty and Traefik also documented',
-      'nginx with Let’s Encrypt',
-    ],
-    'yyyyyy',
-  ),
-  row(
-    'Backups',
-    [
-      'Volumes to S3-compatible storage on a schedule, restore, agent state snapshots',
-      '—',
-      'Database backups to S3 destinations, and volume backups',
-      'Scheduled database and volume backups to S3 and others',
-      'A documented manual procedure',
-      'Documented manual procedures',
-    ],
-    'yuyypp',
-  ),
-  row(
-    'Health checks and alerts',
-    [
-      'Probes and built-in conditions. Alerts to Telegram and an HTTP webhook',
-      '—',
-      'Notifications of deploy results (Slack, Discord, Telegram, email)',
-      'Monitoring and notifications (email, Discord, Telegram, Slack, Pushover, webhook)',
-      '—',
-      'NetData monitoring, with optional alerts',
-    ],
-    'yupyuy',
-  ),
-  row(
-    'Scheduled jobs',
-    [
-      'Jobs in the manifest. Each runs a command in an app’s container, on a cron schedule or on demand',
-      'No scheduler of its own. The docs show a cron role whose container runs your crontab',
-      'Commands on a cron schedule in app or Compose containers, and scripts on servers',
-      'Commands on a cron schedule inside an app or service container, with a record of each run',
-      'Cron tasks in app.json. Each runs in a one-off container',
-      'Not built in. The only schedule in its documentation is for its own image cleanup',
-    ],
-    'ypyyyn',
-  ),
-  row(
-    'Deploy by image digest',
-    [
-      'Every deploy is pinned by digest. A protected environment admits only a digest, never a mutable tag',
-      '—',
-      '—',
-      'A Docker Image application takes a SHA256 digest in place of a tag',
-      'git:from-image takes an image by digest, which the docs recommend over a reused tag',
-      'The docs recommend an explicit tag or digest for production',
-    ],
-    'yuuyyy',
-  ),
-  row(
-    'Approval before a change',
-    [
-      'A change an AI agent asks for on a protected environment waits for a person to approve it',
-      '—',
-      '—',
-      'In a pre-release only. Destructive config-as-code changes and fork pull request previews wait for approval',
-      '—',
-      '—',
-    ],
-    'yuupuu',
-  ),
-  row(
-    'Drift detection',
-    [
-      'A check every five minutes compares what Docker runs with the applied release, and warns when they differ',
-      '—',
-      'For Docker networks only. Verify and Sync compare its records with Docker',
-      '—',
-      '—',
-      '—',
-    ],
-    'yupuuu',
-  ),
-  row(
-    'Metrics',
-    [
-      'Live host and container metrics and the last hour, with no backend. Export over OpenTelemetry',
-      'A Prometheus metrics port on its proxy. No app CPU or memory metrics documented',
-      'Monitoring of applications and servers in the dashboard. Ships host and container metrics by Prometheus remote write',
-      'CPU and memory charts for servers, applications and databases. Not for Compose apps or one-click services',
-      '—',
-      'Server CPU, memory, disk and network through NetData. No per-app metrics documented',
-    ],
-    'ypypup',
-  ),
-  row(
-    'Move an app to another server',
-    [
-      'kedgr migrate moves an environment with its volumes in one command, with downtime. Single-server environments only',
-      '—',
-      'Transfer to another server moves an app, database or Compose service with its volumes',
-      'An API call migrates an app to another server, with its volume data on request',
-      'No move command. backup:export with storage, then backup:import on the other host',
-      'A manual procedure. The server backup carries the configuration, and you copy the volumes yourself',
-    ],
-    'yuyypp',
-  ),
-  row(
-    'Preview deployments',
-    [
-      'No environment per pull request. A dev environment can stand in for one preview',
-      '—',
-      'Per pull request, for applications deployed from GitHub. Off by default',
-      'Each pull or merge request gets its own deployment and domain, removed when it closes',
-      'Not in Dokku itself. Its official GitHub Action creates and destroys review apps',
-      'Not built in. A Git deploy follows the one branch configured for the app',
-    ],
-    'nuyypn',
-  ),
-  row(
-    'AI agent access',
-    [
-      'MCP server. Agent tokens, and changes held for approval on protected environments',
-      '—',
-      'MCP server, with the permissions of its API key',
-      'MCP server, with the permissions of its API token',
-      '—',
-      '—',
-    ],
-    'yuyyuu',
-  ),
-  row('Interface', [
-    'CLI, terminal UI, MCP',
-    'CLI',
-    'Web UI, CLI, API, MCP',
-    'Web UI, API, CLI, MCP',
-    'CLI over SSH. A web UI only in the paid Dokku Pro',
-    'Web UI, CLI, API',
-  ]),
-  row('What runs on the server', [
-    'Kedgr’s own agent (systemd) on the manager, kedgr node on other cluster servers, plus Docker',
-    'Docker and a kamal-proxy container. Kamal itself runs on your machine and works over SSH',
-    'A control plane (web app, PostgreSQL, Traefik)',
-    'A Coolify instance, which reaches servers over SSH',
-    'Dokku on the host',
-    'CapRover, nginx and Docker Swarm',
-  ]),
-  row('Where images are built', [
-    'In your CI. Kedgr only deploys',
-    'On your machine or a remote builder, pushed to a registry',
-    'On the server or a build server (Nixpacks, Railpack, Dockerfile, buildpacks), or an existing image',
-    'On the server or a build server (Nixpacks, Railpack, Dockerfile, Compose), or an existing image',
-    'On the server (Dockerfile or buildpacks), or from an image',
-    'On the server from a captain-definition, or an existing image',
-  ]),
-  row('Orchestration', [
-    'Docker Swarm for image apps, Compose for stateful apps',
-    'Plain Docker over SSH',
-    'Docker Swarm, Compose or Stack',
-    'Docker and Compose. Swarm is deprecated',
-    'Plain Docker on one server. An optional k3s scheduler',
-    'Docker Swarm',
-  ]),
-  row('Databases', [
-    'Compose apps marked stateful, from your own Compose file',
-    'Accessories, managed separately from the app',
-    'Managed MySQL, PostgreSQL, MongoDB, MariaDB, libSQL, Redis',
-    'One-click databases',
-    'Plugins',
-    'Deployed as apps or one-click apps',
-  ]),
-  row('Secrets', [
-    'Encrypted in the agent, write-only',
-    '.kamal/secrets, with 1Password, LastPass and Bitwarden helpers',
-    'Environment variables, shared or per service, and external secret managers',
-    'Environment variables',
-    'Environment variables',
-    'Environment variables',
-  ]),
-  row('Written in', ['Go, one binary', 'Ruby', 'TypeScript', 'PHP', 'Shell', 'TypeScript']),
-  row('License', [
-    'MIT',
-    'MIT',
-    'Apache-2.0, except a proprietary directory',
-    'Apache-2.0',
-    'MIT',
-    'Apache-2.0 with an appendix',
-  ]),
-];
-
-const sources = [
-  ['Kamal', 'https://kamal-deploy.org/docs/installation/', 'https://github.com/basecamp/kamal'],
-  ['Dokploy', 'https://docs.dokploy.com/docs/core', 'https://github.com/Dokploy/dokploy'],
-  ['Coolify', 'https://coolify.io/docs', 'https://github.com/coollabsio/coolify'],
   [
-    'Dokku',
-    'https://dokku.com/docs/getting-started/installation/',
-    'https://github.com/dokku/dokku',
+    'server',
+    'Multiple servers',
+    'Spread replicas across Docker Swarm nodes. Kedgr creates an encrypted overlay network for traffic between your apps.',
+    '/docs/add-a-second-server/',
   ],
-  ['CapRover', 'https://caprover.com/docs/get-started', 'https://github.com/caprover/caprover'],
+  [
+    'shield-check',
+    'Monitoring and security',
+    'Enable daily Trivy scans of running images. Get Telegram or webhook alerts for vulnerabilities and failed health checks.',
+    '/docs/keep-it-healthy/',
+  ],
+  [
+    'database-backup',
+    'Backups and schedules',
+    'Run a nightly database dump inside a container. Back up volumes to S3-compatible storage and restore them when needed.',
+    '/docs/backups-and-restore/',
+  ],
+  [
+    'terminal',
+    'Terminal UI',
+    'Check server load, follow logs for a single replica and restart a service from your keyboard.',
+    '#terminal-ui',
+  ],
 ] as const;
-
-// Splits a short string into text and `code` parts.
-const parts = (text: string) =>
-  text
-    .split(/(`[^`]*`)/)
-    .map((part, i) => ({ text: i % 2 ? part.slice(1, -1) : part, code: i % 2 === 1 }));
-const plain = (text: string) => text.replace(/`/g, '');
 ---
 
 <BaseLayout title={SITE.name} description={SITE.description}>
   <!-- Hero -->
-  <Container size="wide" class="flex flex-col items-center pt-14 text-center lg:pt-20">
+  <Container size="wide" class="flex flex-col items-center pt-10 text-center lg:pt-14">
     <a
       href={`${SITE.releases}/tag/${SITE.release}`}
       class="inline-flex items-center gap-2.5 rounded-full border border-line bg-surface px-4.5 py-2 text-base/[1.375rem] font-medium transition-colors duration-(--duration-fast) hover:border-line-strong"
@@ -479,18 +89,18 @@ const plain = (text: string) => text.replace(/`/g, '');
       {SITE.release} is out
       <Icon name="arrow-right" size={14} class="text-fg-muted" />
     </a>
-    <h1 class="mt-8 max-w-[56.25rem] text-[2.75rem]/[2.875rem] font-semibold tracking-display text-balance max-sm:[&_br]:hidden md:text-4xl lg:text-5xl">
-      Dock your containers.
+    <h1 class="mt-8 max-w-[56.25rem] text-[clamp(2.25rem,11vw,2.75rem)]/[1.06] font-semibold tracking-display text-balance md:text-4xl lg:text-5xl">
+      All your servers.
       <br />
-      <span class="max-sm:before:content-['_']">Run your servers.</span>
+      <span class="text-accent-text">One terminal.</span>
     </h1>
-    <p class="mt-8 max-w-[40rem] text-[1.125rem]/7 text-fg-muted text-pretty lg:text-lg">
-      Kedgr deploys and runs apps on your own Docker servers. One Go binary is the agent on the
-      server, the CLI on your laptop and in CI, a terminal UI, and an MCP server for AI agents.
+    <p class="mt-6 max-w-[40rem] text-[1.125rem]/7 text-fg-muted text-pretty lg:text-lg">
+      Deploy and manage Docker apps across your own servers with a simple, opinionated CLI. Keep
+      your servers private, automate deployments and monitor everything from your terminal.
     </p>
-    <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <Button href="/docs/" size="lg" icon="arrow-right" iconPosition="end">
-        Read the docs
+    <div class="mt-6 flex flex-wrap justify-center gap-3 max-sm:[&_.btn]:px-2.5 max-sm:[&_.btn]:text-sm">
+      <Button href="#quick-start" size="lg" icon="arrow-right" iconPosition="end">
+        Get started
       </Button>
       <Button
         href={SITE.repo}
@@ -500,10 +110,10 @@ const plain = (text: string) => text.replace(/`/g, '');
         target="_blank"
         rel="noopener"
       >
-        GitHub
+        View on GitHub
       </Button>
     </div>
-    <div id="install" class="mt-12 w-full max-w-[40rem] scroll-mt-24">
+    <div id="install" class="mt-8 w-full max-w-[40rem]">
       <div class="text-left [&_.tabs]:my-0">
         <Tabs
           id="install-os"
@@ -523,63 +133,81 @@ const plain = (text: string) => text.replace(/`/g, '');
         </Tabs>
       </div>
       <p class="mt-3 text-sm text-fg-muted">
-        The script downloads the latest release for your machine, checks it against{' '}
-        <code class="font-mono text-fg">checksums.txt</code> and puts{' '}
-        <code class="font-mono text-fg">kedgr</code> on your PATH. Read{' '}
         <a class="link" href="/install.sh">
           install.sh
         </a>{' '}
-        or{' '}
+        and{' '}
         <a class="link" href="/install.ps1">
           install.ps1
         </a>{' '}
-        first, or install by hand with the{' '}
-        <a class="link" href={`${readme}#quick-start`}>
-          quick start
+        verify the download against <code>checksums.txt</code>.{' '}
+        <a class="link" href={installation}>
+          Install manually
         </a>
-        .
       </p>
     </div>
-    <div data-reveal class="mt-12 w-full max-w-[67.5rem] lg:mt-16">
+    <div data-reveal class="mt-10 w-full max-w-[67.5rem]">
       <HeroTui />
     </div>
   </Container>
 
-  <!-- Facts -->
-  <div class="border-y border-line">
-    <Container size="wide">
-      <dl class="grid grid-cols-2 lg:grid-cols-4">
-        {facts.map(([figure, text], i) => (
-          <div
-            class:list={[
-              'flex flex-col gap-2 py-8 lg:py-10',
-              i % 2 ? 'border-l border-line pl-5 lg:pl-8' : 'pr-5 lg:pr-8',
-              i > 1 && 'max-lg:border-t max-lg:border-line',
-              i === 2 && 'lg:border-l lg:border-line lg:pl-8',
-            ]}
-          >
-            <dt class="text-2xl/9 font-semibold tracking-tight lg:text-3xl">{figure}</dt>
-            <dd class="text-sm text-fg-muted">{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </Container>
-  </div>
+  <Section id="why" rule size="default">
+    <div class="grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-16" data-reveal>
+      <h2 class="h-section">Why I built Kedgr</h2>
+      <div class="space-y-5 text-lg text-fg-muted">
+        <p>
+          I love{' '}
+          <a class="link" href="https://dokploy.com/">
+            Dokploy
+          </a>
+          . I used it everywhere, but I only needed a handful of its features.
+        </p>
+        <p>
+          I wanted to manage all my servers, mostly VPS instances, from one terminal. I wanted to
+          deploy my apps, keep my servers private and hear about a failed health check or a missed
+          backup.
+        </p>
+        <p class="text-fg">
+          That’s why I built Kedgr. It’s what I use to run my own infrastructure.
+        </p>
+      </div>
+    </div>
+  </Section>
+  <Section id="how-it-works" rule>
+    <div class="grid items-center gap-10 lg:grid-cols-[2fr_3fr] lg:gap-20">
+      <div data-reveal>
+        <h2 class="h-section">
+          Public apps.
+          <br />
+          Private servers.
+        </h2>
+        <p class="mt-6 text-lg text-fg-muted">
+          I use Tailscale to reach my servers. You can use any VPN that reaches the Kedgr agent’s
+          private address.
+        </p>
+        <p class="mt-4 text-lg text-fg-muted">
+          When you publish an app through a Cloudflare Tunnel, the connector opens an outbound
+          connection. You can keep every inbound port closed to the internet.
+        </p>
+        <a class="link-arrow mt-6" href="/docs/put-it-on-the-internet/">
+          Publish your first app <Icon name="arrow-right" />
+        </a>
+      </div>
+      <PrivateNetwork />
+    </div>
+  </Section>
 
-  <!-- Live preview of the manifest -->
   <Section
     id="manifest"
     align="center"
     eyebrow="Live preview"
-    title="The manifest lives in your repository"
-    description="Pick what the todo app from the user guide needs, and watch its kedgr.yml change. The CLI sends this file, as committed, with every deploy."
-    class="lg:pt-30"
+    title="Describe your app in YAML"
+    description="Choose what the todo app needs and watch kedgr.yml change. Keep this file in Git alongside your code."
+    rule
   >
     <ManifestPreview>
       <p>
-        Every combination passes <code class="font-mono text-fg">kedgr config validate</code>. A
-        real repository keeps what changes per environment, such as{' '}
-        <code class="font-mono text-fg">protected: true</code> for prod, in an overlay like{' '}
+        Keep production settings such as <code class="font-mono text-fg">protected: true</code> in{' '}
         <code class="font-mono text-fg">kedgr.prod.yml</code>.
       </p>
       <a class="link-arrow" href="/docs/write-the-manifest/">
@@ -596,15 +224,13 @@ const plain = (text: string) => text.replace(/`/g, '');
           One command, every app, in order
         </h2>
         <p class="mt-6 text-[1.125rem]/7 text-fg-muted lg:text-lg">
-          The scripted path: one command prepares every app's request, then deploys Postgres, Redis,
-          and the API in <code class="font-mono text-fg">depends_on</code> order with an explicit
-          digest.
+          Your CI builds the images. Kedgr deploys each service after its dependencies. In this
+          example PostgreSQL and Redis start before the API. If a step fails, the deploy stops
+          there.
         </p>
-        <p class="mt-4 text-sm text-fg-muted">
-          Each is deployed exactly as{' '}
-          <code class="font-mono text-fg">kedgr deploy &lt;app&gt;</code> would. When it runs, it
-          stops at the first failure. At a terminal a human admin can give a tag instead. CI and
-          agent tokens still give the digest.
+        <p class="mt-4 text-fg-muted">
+          CI supplies the image digest. At the terminal, an admin can choose a tag, review the plan
+          and confirm.
         </p>
         <a class="link-arrow mt-6" href="/docs/the-first-deploy/">
           The first deploy <Icon name="arrow-right" size={16} />
@@ -619,500 +245,78 @@ const plain = (text: string) => text.replace(/`/g, '');
     </div>
   </Section>
 
-  <!-- Opinions -->
-  <Section
-    id="opinions"
-    eyebrow="Opinionated"
-    title="Kedgr makes choices so that you do not have to"
-    description="If you disagree with several of these, another tool in the comparison below might suit you better."
-  >
-    <ol class="grid gap-x-8 md:grid-cols-2 lg:grid-cols-3">
-      {opinions.map(([title, text], i) => (
-        <li data-reveal class="flex flex-col gap-3 border-t border-line pt-6 pb-10">
-          <span class="font-mono text-xs text-fg-subtle" aria-hidden="true">
-            {String(i + 1).padStart(2, '0')}
-          </span>
-          <h3 class="text-lg/7 font-medium tracking-tight">{title}</h3>
-          <p class="text-fg-muted">
-            {parts(text).map((p) =>
-              p.code ? <code class="font-mono text-[0.875em] text-fg">{p.text}</code> : p.text,
-            )}
-          </p>
-        </li>
-      ))}
-    </ol>
-    <div
-      data-reveal
-      class="mt-6 flex flex-col gap-6 rounded-md border border-line bg-surface p-6 lg:flex-row lg:items-center lg:gap-20 lg:p-12"
-    >
-      <p class="eyebrow shrink-0 text-fg-subtle! lg:w-40">Who it is for</p>
-      <p class="text-lg/7 font-medium tracking-tight lg:text-2xl">
-        Kedgr has no web dashboard and builds no images. It is for a small team that runs one or
-        several web applications on its own servers.
-      </p>
-    </div>
-  </Section>
-
-  <!-- Features -->
-  <Section
-    id="features"
-    align="center"
-    eyebrow="What you get"
-    title="Deploys, and everything around them"
-  >
-    <ul class="grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-6">
-      {tiles.map(([title, text], i) => (
-        <li
-          data-reveal
-          class:list={['flex flex-col gap-6', i === 0 ? 'lg:col-span-4' : 'lg:col-span-2']}
-        >
-          <div
-            class:list={[
-              'grid place-items-center rounded-md border border-line bg-surface px-5 py-12',
-              i < 2 ? 'lg:h-95' : 'lg:h-75',
-            ]}
-            aria-hidden="true"
-          >
-            {i === 0 && (
-              <div class="w-full max-w-[37.5rem] rounded-sm border border-line bg-sunken font-mono text-sm">
-                <p class="flex items-center gap-4 border-b border-line px-5 py-4 text-fg-muted">
-                  <span class="w-10">old</span>
-                  <span class="max-sm:hidden">sha256:799a1f71</span>
-                  <span class="h-1.5 flex-1 rounded-full bg-neutral-600" />
-                  <span class="w-20 text-right">draining</span>
-                </p>
-                <p class="flex items-center gap-4 border-b border-line px-5 py-4 font-medium text-fg">
-                  <span class="w-10">new</span>
-                  <span class="max-sm:hidden">sha256:b4352e5e</span>
-                  <span class="h-1.5 flex-1 rounded-full bg-accent" />
-                  <span class="w-20 text-right text-success">healthy</span>
-                </p>
-                <p class="flex justify-between gap-4 px-5 py-3.5 text-xs text-fg-muted">
-                  <span>health check passed · traffic moved</span>
-                  <span class="font-medium text-fg max-sm:hidden">api 2/2 running</span>
-                </p>
-              </div>
-            )}
-            {i === 1 && (
-              <div class="flex flex-col items-center font-mono text-sm font-medium">
-                <p class="flex items-center gap-2.5 rounded-full border border-line bg-sunken px-4 py-2.5">
-                  <span class="size-2 rounded-full bg-success" />
-                  todo.example.com
-                </p>
-                <span class="h-9 w-px bg-line-strong" />
-                <p class="rounded-sm border border-accent bg-violet-900 px-4 py-2.5">
-                  Cloudflare Tunnel
-                </p>
-                <span class="h-9 w-px bg-line-strong" />
-                <p class="rounded-sm border border-line bg-sunken px-4 py-2.5 text-fg-muted">
-                  api · web · :8080
-                </p>
-              </div>
-            )}
-            {i === 2 && (
-              <div class="w-full max-w-75 rounded-sm border border-line bg-sunken font-mono text-xs">
-                <p class="flex items-center gap-3 border-b border-line px-4 py-3.5">
-                  <span class="text-success">✓</span>
-                  <span class="flex-1 font-medium">0.1.1-alpha.141</span>
-                  <span class="text-fg-muted">current</span>
-                </p>
-                <p class="flex items-center gap-3 border-b border-line bg-surface-2 px-4 py-2.5">
-                  <span class="text-success">✓</span>
-                  <span class="flex-1 font-medium">0.1.1-alpha.137</span>
-                  <span class="rounded-xs bg-accent px-2 py-1 font-medium">roll back</span>
-                </p>
-                <p class="flex items-center gap-3 px-4 py-3.5 text-fg-muted">
-                  <span class="text-success">✓</span>
-                  <span class="flex-1">0.1.1-alpha.130</span>
-                  <span>2d ago</span>
-                </p>
-              </div>
-            )}
-            {i === 3 && (
-              <div class="grid w-full max-w-75 gap-2.5 font-mono text-xs">
-                <p class="flex items-center gap-3 rounded-sm border border-line bg-sunken px-4 py-3.5">
-                  <span class="size-2 rounded-full bg-success" />
-                  <span class="flex-1 font-medium">http /health</span>
-                  <span class="text-fg-muted">200 · 15s</span>
-                </p>
-                <p class="flex items-center gap-3 rounded-sm border border-line bg-sunken px-4 py-3.5">
-                  <span class="size-2 rounded-full bg-warning" />
-                  <span class="flex-1 font-medium">disk</span>
-                  <span class="text-warning">alert sent</span>
-                </p>
-                <p class="flex items-center gap-3 rounded-sm border border-line bg-sunken px-4 py-3.5">
-                  <span class="size-2 rounded-full bg-success" />
-                  <span class="flex-1 font-medium">backups</span>
-                  <span class="text-fg-muted">on schedule</span>
-                </p>
-              </div>
-            )}
-            {i === 4 && (
-              <div class="w-full max-w-75 rounded-sm border border-line bg-sunken p-4 font-mono text-xs">
-                <p class="flex items-center justify-between">
-                  <span class="flex items-center gap-1.5 text-secondary-text">
-                    <span class="size-1.5 rotate-45 bg-secondary" />
-                    AI agent
-                  </span>
-                  <span class="font-medium text-warning">held</span>
-                </p>
-                <p class="mt-3 text-sm font-medium">deploy api to prod</p>
-                <p class="mt-3 flex gap-2">
-                  <span class="rounded-xs bg-white px-3 py-1.5 font-medium text-neutral-950">
-                    approve
-                  </span>
-                  <span class="rounded-xs border border-line px-3 py-1.5 text-fg-muted">
-                    reject
-                  </span>
-                </p>
-              </div>
-            )}
+  <Section id="features" title="What Kedgr does" rule>
+    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-reveal="group">
+      {features.map(([icon, title, description, href]) => (
+        <Card href={href} class="group">
+          <div class="flex items-center justify-between">
+            <Icon name={icon} size={24} class="text-accent-text" />
+            <Icon name="arrow-up-right" class="text-fg-subtle group-hover:text-fg" />
           </div>
-          <div class:list={[i === 0 && 'max-w-[35rem]']}>
-            <h3 class="text-lg/7 font-medium tracking-tight">{title}</h3>
-            <p class="mt-2 text-fg-muted">{plain(text)}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
-    <div class="mt-12 grid gap-x-8 border-b border-line lg:mt-16 lg:grid-cols-2">
-      {[others.slice(0, half), others.slice(half)].map((column) => (
-        <dl data-reveal>
-          {column.map(([title, text]) => (
-            <div class="flex flex-col gap-1 border-t border-line py-5 sm:flex-row sm:gap-6">
-              <dt class="font-medium sm:w-50 sm:shrink-0">{title}</dt>
-              <dd class="text-fg-muted">{plain(text)}</dd>
-            </div>
-          ))}
-        </dl>
+          <h3 class="mt-6 text-xl font-medium tracking-tight">{title}</h3>
+          <p class="mt-2 text-fg-muted">{description}</p>
+        </Card>
       ))}
     </div>
   </Section>
-
-  <!-- Terminal UI -->
   <Section
     id="terminal-ui"
     align="center"
-    eyebrow="Terminal UI"
-    title="A live view of the environment"
-    description="kedgr ui shows the apps, their logs, the server's metrics and the changes AI agents asked for. It uses the same configuration and token as every other command."
+    title="Inside the terminal UI"
+    description="Run kedgr ui to see your apps and servers. Explore the four tabs below with demo data."
   >
-    <div class="mx-auto max-w-[67.5rem]">
-      <!-- The frame takes the recording's own colours, so the two read as one window. -->
-      <figure class="overflow-hidden rounded-md border border-[#2a2740] bg-[#1e1e2e] text-left">
-        <div
-          class="flex items-center gap-3 border-b border-[#2a2740] bg-[#16131f] px-4 py-2.5"
-          aria-hidden="true"
-        >
-          <span class="flex gap-1.5">
-            <i class="size-2.5 rounded-full bg-[#3e3a5c]"></i>
-            <i class="size-2.5 rounded-full bg-[#3e3a5c]"></i>
-            <i class="size-2.5 rounded-full bg-[#3e3a5c]"></i>
-          </span>
-          <span class="font-mono text-xs text-[#8b87a3]">kedgr ui -e dev</span>
-        </div>
-        <img
-          src="/media/terminal-ui.gif"
-          width="1400"
-          height="820"
-          loading="lazy"
-          decoding="async"
-          class="block h-auto w-full"
-          alt="A recording of kedgr ui. The Apps tab lists 14 apps with their replicas and health. Opening an app shows its roles, containers and recent deploys; barista runs two replicas. The Logs tab follows barista's logs, then shows one replica's lines. The Server tab shows CPU, memory, load, disks and the containers sorted by CPU while orders come in."
-        />
-      </figure>
-      <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-20">
-        <h3 class="text-lg/7 font-medium tracking-tight">
-          Four tabs: Apps, Logs, Server and Approvals
-        </h3>
-        <div>
-          <p class="text-fg-muted">
-            <code class="font-mono text-fg">enter</code> opens an app's replicas, deploys, jobs and
-            backups. <code class="font-mono text-fg">p</code> shows one replica's log lines, then
-            the next one's, then all of them. The Server tab shows CPU, memory, disks, load and the
-            containers sorted by CPU. It needs a real terminal, works at 80×24 and up, and a{' '}
-            <code class="font-mono text-fg">read</code> token shows every view.
-          </p>
-          <a class="link-arrow mt-6" href="/docs/the-terminal-ui/">
-            The terminal UI <Icon name="arrow-right" size={16} />
-          </a>
-        </div>
-      </div>
-    </div>
+    <TerminalShowcase />
   </Section>
 
-  <!-- How it works -->
-  <Section
-    id="how-it-works"
-    eyebrow="How it works"
-    title="One agent per cluster, one binary everywhere else"
-    description="CI builds the images. Kedgr deploys them. The agent is only reachable from your private network."
-  >
-    <HowItWorks />
-  </Section>
-
-  <!-- Quick start -->
-  <Section id="quick-start">
-    <div class="grid gap-10 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-30">
-      <div class="lg:sticky lg:top-28 lg:self-start">
-        <p class="eyebrow">Quick start</p>
-        <h2 id="quick-start-title" class="h-section mt-4">
-          From a bare server to a deploy
-        </h2>
-        <p class="mt-6 text-fg-muted">
-          You need a Linux server with systemd (amd64 or arm64), a private address on it, and an
-          account that is <code class="font-mono text-fg">root</code> or has passwordless{' '}
-          <code class="font-mono text-fg">sudo</code>. Setup does not create the server, its
-          firewall or your VPN.
-        </p>
-        <p class="mt-4 text-sm text-fg-muted">
-          Set <code class="font-mono text-fg">KEDGR_ENV=prod</code> to use prod as the default
-          environment for commands that take <code class="font-mono text-fg">-e</code>.
-        </p>
-      </div>
-      <ol class="border-b border-line">
-        {steps.map(([title, text, href], i) => (
-          <li>
-            <a href={href} class="group flex items-start gap-6 border-t border-line py-6">
-              <span class="pt-1 font-mono text-xs text-accent-text" aria-hidden="true">
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-lg/7 font-medium tracking-tight">{title}</span>
-                <span class="mt-2 block text-fg-muted">{text}</span>
-              </span>
-              <Icon
-                name="arrow-right"
-                size={16}
-                class="mt-1.5 text-fg-muted transition-transform duration-(--duration-base) group-hover:translate-x-1 group-hover:text-fg"
-              />
-            </a>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </Section>
-
-  <!-- Banner -->
-  <Container size="wide" class="pt-6 pb-14 lg:pt-10 lg:pb-20">
-    <div class="relative overflow-hidden rounded-md border border-line bg-bg">
-      <div class="absolute inset-y-0 right-0 flex w-[62%]" aria-hidden="true">
-        <span class="w-[15%] bg-[#150f3d]"></span>
-        <span class="w-[12.5%] bg-violet-900"></span>
-        <span class="w-[25%] bg-linear-to-r from-violet-400 to-accent"></span>
-        <span class="w-[12.5%] bg-violet-600"></span>
-        <span class="w-[20%] bg-[#3f2ba3]"></span>
-        <span class="w-[15%] bg-violet-600"></span>
-        <span class="absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-bg to-transparent"></span>
-      </div>
-      <div class="relative flex flex-col gap-8 p-6 max-lg:bg-bg/70 lg:flex-row lg:items-center lg:justify-between lg:px-12 lg:py-28">
-        <div class="max-w-[28.75rem]">
-          <h2 class="text-2xl/9 font-semibold tracking-display lg:text-3xl">
-            Every step is in the docs
-          </h2>
-          <p class="mt-4 text-fg lg:text-lg/[1.625rem]">
-            From preparing a server to putting it on the internet, with the commands to copy.
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-3">
-          <Button href="/docs/" size="lg" class="border-violet-300/40!">
-            Read the docs
-          </Button>
-          <Button href={SITE.repo} variant="inverse" size="lg" target="_blank" rel="noopener">
-            GitHub
-          </Button>
-        </div>
-      </div>
-    </div>
-  </Container>
-
-  <!-- Comparison -->
-  <Section id="compare" rule>
-    <header
-      data-reveal
-      class="mb-10 flex flex-col gap-6 lg:mb-12 lg:flex-row lg:items-end lg:justify-between lg:gap-20"
-    >
-      <div class="flex max-w-3xl flex-col gap-4">
-        <p class="eyebrow">How it compares</p>
-        <h2 id="compare-title" class="h-section">
-          Kedgr, Kamal, Dokploy, Coolify, Dokku and CapRover
-        </h2>
-      </div>
-      <div class="lg:w-[26.25rem] lg:shrink-0">
-        <p class="text-[1.125rem]/7 text-fg-muted lg:text-lg">
-          Kedgr was built to replace a Dokploy setup, and its author is moving all their own
-          projects from Dokploy to Kedgr.
-        </p>
-        <p class="mt-4 text-sm text-fg-muted">
-          Kedgr’s author wrote this comparison, so read it with that in mind. Every cell comes from
-          the project’s own documentation or repository, checked on 2026-11-17, or on 2026-12-14 for
-          the seven rows from scheduled jobs to preview deployments. A question mark means the
-          documentation checked does not say, so treat it as unknown, not as “no”. The rows checked
-          in November are also in{' '}
-          <a class="link" href={`${readme}#how-it-compares`}>
-            the README
-          </a>
-          .
-        </p>
-      </div>
-    </header>
-    <ComparisonTable
-      caption="Kedgr compared with Kamal, Dokploy, Coolify, Dokku and CapRover"
-      columns={columns}
-      rows={rows}
-      minWidth="65rem"
-    />
-    <p data-reveal class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-fg-muted">
-      <span class="inline-flex items-center gap-1.5">
-        <Icon name="check" size={14} strokeWidth={2.5} class="text-success" />
-        Yes
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <Icon name="minus" size={14} strokeWidth={2.5} class="text-warning" />
-        Partly, or with a condition
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <Icon name="x" size={14} strokeWidth={2.5} class="text-fg-subtle" />
-        No
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <Icon name="circle-help" size={14} strokeWidth={2.5} class="text-fg-subtle" />
-        The documentation does not say
-      </span>
-      <span>Point at a mark, or tap it, to read the detail.</span>
-    </p>
-    <div class="mt-10 grid gap-6 md:grid-cols-2 lg:gap-8">
-      <Card padding="lg" data-reveal="">
-        <h3 class="flex items-center gap-3 text-lg/7 font-medium tracking-tight">
-          <span class="size-2 rounded-full bg-success" aria-hidden="true"></span>
-          Choose Kedgr when
-        </h3>
-        <p class="mt-4 text-fg-muted">
-          CI already builds your images, you run your own servers behind a VPN (one agent can host
-          several projects or environments), and you want digest-pinned, health-gated deploys,
-          backups, scheduled jobs and AI-agent approvals driven from a CLI and a terminal UI, in one
-          small binary.
-        </p>
-      </Card>
-      <Card padding="lg" class="bg-transparent!" data-reveal="">
-        <h3 class="flex items-center gap-3 text-lg/7 font-medium tracking-tight">
-          <span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>
-          Do not choose Kedgr when
-        </h3>
-        <p class="mt-4 text-fg-muted">
-          You want a web dashboard, builds on the server (buildpacks, Nixpacks,{' '}
-          <code class="font-mono">git push</code>), users and roles for a team beyond token scopes,
-          one-click templates, or an alert channel other than Telegram or an HTTP webhook. It also
-          needs a private network to reach the agent.
-        </p>
-      </Card>
-    </div>
-    <p class="mt-8 text-sm text-fg-muted">
-      When to choose each of the others is in{' '}
-      <a class="link" href={`${readme}#which-one-to-choose`}>
-        the README
-      </a>
-      .
-    </p>
-    <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
-      <li class="font-medium text-fg">Sources</li>
-      {sources.map(([name, docs, repo]) => (
-        <li>
-          {name}:{' '}
-          <a class="link" href={docs} target="_blank" rel="noopener">
-            documentation
-          </a>
-          ,{' '}
-          <a class="link" href={repo} target="_blank" rel="noopener">
-            repository
-          </a>
-        </li>
-      ))}
-    </ul>
-  </Section>
-
-  <!-- Status -->
-  <Section id="status" class="lg:pt-10">
-    <div class="flex flex-col gap-8 rounded-md border border-line bg-surface p-6 lg:flex-row lg:gap-20 lg:p-14">
-      <div class="lg:w-90 lg:shrink-0">
-        <p class="eyebrow">Status</p>
-        <h2 id="status-title" class="mt-4 text-2xl/9 font-semibold tracking-display lg:text-3xl">
-          Young, and honest about it
-        </h2>
-        <p class="mt-4 flex items-center gap-2 font-mono text-xs text-fg-muted">
-          <span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>
-          latest release{' '}
-          <a
-            class="link font-medium"
-            href={`${SITE.releases}/tag/${SITE.release}`}
-            target="_blank"
-            rel="noopener"
-          >
-            {SITE.release}
-          </a>
-        </p>
-      </div>
+  <Section id="agents" rule size="default">
+    <div class="grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-16" data-reveal>
       <div>
-        <p class="text-[1.125rem]/7 lg:text-lg">
-          Kedgr was called Berthy up to v1.0.1. Its tests run against a real Docker Swarm, a real
-          registry and fixtures. Kedgr was also tested by hand on Ubuntu servers and an arm64
-          Raspberry Pi, with real Cloudflare, GHCR and Cloudflare R2. Kedgr v3.0.0 ran a cluster of
-          two VPS servers, with an API replica and a Cloudflare connector on each server and an
-          encrypted shared network.
+        <p class="eyebrow text-secondary-text!">AI agents</p>
+        <h2 class="h-section mt-4">Review changes before they go live</h2>
+      </div>
+      <div class="text-lg text-fg-muted">
+        <p>
+          Connect your AI agent through <code class="font-mono text-fg">kedgr mcp</code> and give it
+          a token with just the permissions it needs. On a protected environment, changes it
+          requests wait for a person to approve them.
         </p>
-        <p class="mt-6 text-fg-muted">
-          Other runs restored encrypted PostgreSQL backups from R2, rebuilt a server from a state
-          snapshot, and moved an environment to another server and back with{' '}
-          <code class="font-mono text-fg">kedgr migrate</code>. Kedgr v3.0.0 upgraded a running
-          agent in place. Not run on real servers: a cluster of more than two servers or more than
-          one manager, a manager that goes down, and a server leaving a cluster. Expect to find edge
-          cases, and try a non-production environment first.
-        </p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <Button
-            href="/docs/limits-and-what-is-not-there-yet/#not-verified-against-real-services"
-            variant="secondary"
-            class="bg-surface-2!"
-          >
-            Not verified against real services
-          </Button>
-          <Button href="/docs/" icon="arrow-right" iconPosition="end">
-            Read the docs
-          </Button>
-        </div>
+        <a class="link-arrow mt-6" href="/docs/protected-environments-and-ai-agents/">
+          Set up agent access <Icon name="arrow-right" />
+        </a>
       </div>
     </div>
   </Section>
 
-  <!-- Closing -->
-  <div class="border-t border-line">
-    <Container
-      size="wide"
-      class="flex flex-col gap-8 py-14 lg:flex-row lg:items-start lg:justify-between lg:gap-20 lg:py-30"
-    >
+  <Section id="quick-start" size="default" rule>
+    <div class="grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-16">
+      <h2 class="h-section">Getting started</h2>
       <div>
-        <h2 class="max-w-[48rem] text-[2.75rem]/[2.875rem] font-semibold tracking-display text-balance lg:text-[4.5rem]/[4.75rem]">
-          {SITE.tagline.replace(/\.$/, '')}
-        </h2>
-        <div class="mt-8 flex flex-wrap gap-3 lg:mt-12">
-          <Button href="/docs/" size="lg" icon="arrow-right" iconPosition="end">
-            Read the docs
-          </Button>
+        <p class="text-lg text-fg-muted">
+          Start with a Linux server running systemd, SSH key access and a private network. Kedgr can
+          install Docker and configure Swarm for you. Try a non-production environment first.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
           <Button
-            href={SITE.repo}
-            variant="secondary"
-            size="lg"
-            icon="github"
-            target="_blank"
-            rel="noopener"
+            href="/docs/prepare-a-server-and-set-it-up/"
+            icon="arrow-right"
+            iconPosition="end"
           >
-            GitHub
+            Set up your first server
+          </Button>
+          <Button href={SITE.examples} variant="secondary" icon="github">
+            Example project
           </Button>
         </div>
+        <p id="compare" class="mt-6 text-sm text-fg-muted">
+          <a class="link" href="/compare/">
+            Compare deployment tools
+          </a>{' '}
+          ·{' '}
+          <a class="link" href="/docs/limits-and-what-is-not-there-yet/">
+            Current limitations
+          </a>
+        </p>
       </div>
-      <p class="text-[1.125rem]/7 lg:w-[25rem] lg:shrink-0 lg:pt-4 lg:text-lg">
-        Install the CLI, write a manifest, and try a non-production environment first.
-      </p>
-    </Container>
-  </div>
+    </div>
+  </Section>
 </BaseLayout>
