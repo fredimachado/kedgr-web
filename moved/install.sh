@@ -5,7 +5,7 @@ cat >&2 <<'NOTICE'
 Berthy is now Kedgr (since v2.0.0). Nothing was installed.
 
 Install Kedgr:
-  curl -fsSL https://kedgr.pages.dev/install.sh | sh
+  curl -fsSL https://kedgr.com/install.sh | sh
 
 Upgrading from Berthy: https://github.com/fredimachado/kedgr/releases/tag/v2.0.0
 NOTICE

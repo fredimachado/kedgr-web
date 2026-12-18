@@ -1,13 +1,13 @@
 # Installs the Kedgr CLI on Windows. It downloads the release binary, checks it against the
 # release's checksums.txt, saves it as kedgr.exe and adds its folder to your user PATH.
 #
-#   irm https://kedgr.pages.dev/install.ps1 | iex
+#   irm https://kedgr.com/install.ps1 | iex
 #
 # Kedgr was called Berthy up to v1.0.1. This script installs kedgr and leaves an installed berthy alone.
 #
 # Settings are environment variables. Set them before the command:
 #
-#   $env:KEDGR_VERSION = 'v2.0.0'; irm https://kedgr.pages.dev/install.ps1 | iex
+#   $env:KEDGR_VERSION = 'v2.0.0'; irm https://kedgr.com/install.ps1 | iex
 #
 #   KEDGR_VERSION         A release tag, for example v2.0.0. Default: the latest release.
 #   KEDGR_INSTALL_DIR     Where kedgr.exe goes. Default: %LOCALAPPDATA%\Programs\kedgr.
@@ -15,7 +15,7 @@
 #   KEDGR_RELEASE_URL     A mirror of the releases, laid out as <url>/<version>/<file>, the same
 #                         variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
-# On Linux and macOS: curl -fsSL https://kedgr.pages.dev/install.sh | sh
+# On Linux and macOS: curl -fsSL https://kedgr.com/install.sh | sh
 
 # Everything runs in one block, so the preferences below end with it and a download that is cut
 # short does nothing. Errors are thrown, not `exit`, which would close your terminal.
@@ -24,7 +24,7 @@
   $ProgressPreference = 'SilentlyContinue'
 
   if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
-    throw 'install.ps1 is for Windows. On Linux and macOS: curl -fsSL https://kedgr.pages.dev/install.sh | sh'
+    throw 'install.ps1 is for Windows. On Linux and macOS: curl -fsSL https://kedgr.com/install.sh | sh'
   }
   if (-not [Environment]::Is64BitOperatingSystem) {
     throw 'There is no Kedgr build for 32-bit Windows.'
@@ -117,5 +117,5 @@
     }
   }
 
-  Write-Host 'Next: https://kedgr.pages.dev/#quick-start'
+  Write-Host 'Next: https://kedgr.com/#quick-start'
 }

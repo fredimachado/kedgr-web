@@ -2,20 +2,20 @@
 # Installs the Kedgr CLI on Linux and macOS. It downloads the release binary for this machine,
 # checks it against the release's checksums.txt and puts it on your PATH as `kedgr`.
 #
-#   curl -fsSL https://kedgr.pages.dev/install.sh | sh
+#   curl -fsSL https://kedgr.com/install.sh | sh
 #
 # Kedgr was called Berthy up to v1.0.1. This script installs kedgr and leaves an installed berthy alone.
 #
 # Settings are environment variables. Put them on the `sh` side of the pipe:
 #
-#   curl -fsSL https://kedgr.pages.dev/install.sh | KEDGR_VERSION=v2.0.0 sh
+#   curl -fsSL https://kedgr.com/install.sh | KEDGR_VERSION=v2.0.0 sh
 #
 #   KEDGR_VERSION      A release tag, for example v2.0.0. Default: the latest release.
 #   KEDGR_INSTALL_DIR  Where the binary goes. Default: /usr/local/bin, with sudo when needed.
 #   KEDGR_RELEASE_URL  A mirror of the releases, laid out as <url>/<version>/<file>, the same
 #                      variable `kedgr setup` reads. Needs KEDGR_VERSION.
 #
-# On Windows, use PowerShell: irm https://kedgr.pages.dev/install.ps1 | iex
+# On Windows, use PowerShell: irm https://kedgr.com/install.ps1 | iex
 set -eu
 
 RELEASES='https://github.com/fredimachado/kedgr/releases'
@@ -57,7 +57,7 @@ main() {
     Linux) os=linux ;;
     Darwin) os=darwin ;;
     MINGW* | MSYS* | CYGWIN*)
-      fail 'on Windows, run this in PowerShell: irm https://kedgr.pages.dev/install.ps1 | iex'
+      fail 'on Windows, run this in PowerShell: irm https://kedgr.com/install.ps1 | iex'
       ;;
     *) fail "there is no Kedgr build for $(uname -s). Builds exist for Linux, macOS and Windows." ;;
   esac
@@ -126,7 +126,7 @@ main() {
     *":$dir:"*) ;;
     *) say "Note: $dir is not on your PATH. Add it, or run $dir/kedgr." ;;
   esac
-  say 'Next: https://kedgr.pages.dev/#quick-start'
+  say 'Next: https://kedgr.com/#quick-start'
 }
 
 main "$@"

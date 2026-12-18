@@ -6,7 +6,7 @@ import { SITE } from '../src/lib/site.ts';
 
 test('the social image shows the name, the tagline and the address', () => {
   const page = siteOgPage();
-  for (const text of [SITE.name, SITE.tagline, 'kedgr.pages.dev']) {
+  for (const text of [SITE.name, SITE.tagline, 'kedgr.com']) {
     assert.ok(page.includes(`>${escapeHtml(text)}<`), `Expected visible text: ${text}`);
   }
   assert.doesNotMatch(page, /berthy/i);

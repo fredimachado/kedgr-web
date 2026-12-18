@@ -29,7 +29,7 @@ test("the moved notice keeps the visitor's address", () => {
   assert.ok(script, 'Expected the inline script');
   assert.ok(staticLink, 'Expected the static link');
 
-  const homeText = 'Go to kedgr.pages.dev';
+  const homeText = 'Go to kedgr.com';
   const cases = [
     {
       location: { pathname: '/', search: '', hash: '' },
@@ -47,7 +47,7 @@ test("the moved notice keeps the visitor's address", () => {
       location: { pathname: '/docs/commands/', search: '?x=1', hash: '#flags' },
       expected: {
         href: `${site}/docs/commands/?x=1#flags`,
-        textContent: 'Open this page on kedgr.pages.dev',
+        textContent: 'Open this page on kedgr.com',
       },
     },
   ];

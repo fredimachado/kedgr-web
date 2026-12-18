@@ -26,7 +26,7 @@ const designPages = {
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://kedgr.pages.dev',
+  site: 'https://kedgr.com',
   // Each page is /path/index.html: the URLs Pagefind and the sitemap list end in a slash.
   trailingSlash: 'always',
   integrations: [sitemap(), designPages],
