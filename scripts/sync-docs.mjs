@@ -43,7 +43,8 @@ try {
     { timeout: 20_000 },
   );
   const [sha] = stdout.trim().split('\n').at(-1).split(/\s+/);
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Git returned no commit SHA for Kedgr ${release}`);
+  if (!/^[0-9a-f]{40}$/.test(sha))
+    throw new Error(`Git returned no commit SHA for Kedgr ${release}`);
   const bodies = await Promise.all(
     FILES.map(async (f) => [
       f,
