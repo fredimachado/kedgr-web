@@ -1,6 +1,6 @@
 // Downloads Kedgr's docs from the kedgr repository into src/content/kedgr/ (a snapshot that is
-// committed) and records the commit it came from. Local sync can fall back to the existing snapshot.
-// The Site workflow uses --strict to require a fresh sync.
+// committed) and records the commit and the latest stable release. Local sync can fall back to the
+// existing snapshot. The Site workflow uses --strict to require a fresh sync.
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile, access } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -29,7 +29,8 @@ async function exists(file) {
 }
 
 try {
-  // Resolve the commit first, then read the files at that commit, so the snapshot is consistent.
+  // Resolve the commit and the latest stable release first, then read the files at that commit, so
+  // the snapshot is consistent. GitHub redirects releases/latest to the latest stable tag page.
   const { stdout } = await execFileAsync(
     'git',
     ['ls-remote', '--exit-code', `https://github.com/${REPO}.git`, 'refs/heads/main'],
@@ -37,6 +38,9 @@ try {
   );
   const [sha] = stdout.split(/\s+/);
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Git returned no commit SHA for Kedgr main');
+  const { url } = await get(`https://github.com/${REPO}/releases/latest`);
+  const release = /\/releases\/tag\/(v\d+\.\d+\.\d+)$/.exec(url)?.[1];
+  if (!release) throw new Error(`No stable Kedgr release at ${url}`);
   const bodies = await Promise.all(
     FILES.map(async (f) => [
       f,
@@ -45,9 +49,9 @@ try {
   );
   await mkdir(OUT, { recursive: true });
   for (const [f, text] of bodies) await writeFile(new URL(f, OUT), text);
-  const source = { repo: REPO, branch: 'main', sha, files: FILES.map((f) => `docs/${f}`) };
+  const source = { repo: REPO, branch: 'main', sha, release, files: FILES.map((f) => `docs/${f}`) };
   await writeFile(new URL('source.json', OUT), JSON.stringify(source, null, 2) + '\n');
-  console.log(`sync-docs: ${FILES.join(', ')} at ${sha.slice(0, 7)}`);
+  console.log(`sync-docs: ${FILES.join(', ')} at ${sha.slice(0, 7)}, release ${release}`);
 } catch (error) {
   if (process.argv.includes('--strict')) throw error;
 

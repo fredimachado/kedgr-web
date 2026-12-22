@@ -38,7 +38,7 @@ Node 24 (`.nvmrc`).
 - `/design/` and `/design/docs-sample/` the design system showcase and a sample docs page, in
   `src/design`. `npm run dev` serves them. The built site does not have them (see `designPages` in
   `astro.config.mjs`).
-- `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` (the 1200x630 social image).
+- `/404.html`, `/sitemap-index.xml`, `/robots.txt`, `/release.txt`, `/og.png` (the 1200x630 social image).
   `npm run og` makes the image from `scripts/og.ts` and needs Chrome, Chromium or Edge
   (`CHROME_PATH` can name another browser executable). Run it by hand when the name, tagline,
   headline, mark or address changes. CI does not run it.
@@ -46,7 +46,8 @@ Node 24 (`.nvmrc`).
 ## Where the docs come from
 
 `scripts/sync-docs.mjs` resolves Kedgr's `main` branch with Git, downloads `docs/user-guide.md` and
-`docs/spec-v1.md` at that commit into `src/content/kedgr/`, and writes the commit to `source.json`.
+`docs/spec-v1.md` at that commit into `src/content/kedgr/`, and writes the commit and the latest
+stable release to `source.json`. The home page and the version menu show that release.
 `npm run build` uses the local snapshot and works offline. Run `npm run sync-docs` to refresh it.
 If the download fails, the script warns and keeps the snapshot. The Site workflow runs
 `npm run sync-docs -- --strict` once before checks and requires it to succeed. The checks and build
@@ -107,6 +108,10 @@ a custom domain replaces it. `.gitattributes` keeps `install.sh` on LF line endi
 that picks up documentation changes in the kedgr repository. On main, the schedule and a manual run it
 also deploys `dist/` to the Cloudflare Pages project `kedgr`, when both secrets exist. Without them
 the deploy job ends with a notice.
+
+`.github/workflows/release-check.yml` runs every 15 minutes. It compares GitHub's latest Kedgr release
+with `/release.txt` on kedgr.com and starts the Site workflow when they differ. It needs no secret:
+the default `GITHUB_TOKEN` can start workflows in this repository.
 
 `moved/` is the static notice served at `https://berthy.pages.dev`. The workflow deploys it to the
 Pages project `berthy` after deploying the Kedgr site. Remove the moved notice deploy step before

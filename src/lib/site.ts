@@ -1,3 +1,5 @@
+import source from '../content/kedgr/source.json' with { type: 'json' };
+
 export const SITE = {
   name: 'Kedgr',
   tagline: 'Deploy and manage Docker apps from one terminal.',
@@ -6,8 +8,8 @@ export const SITE = {
   repo: 'https://github.com/fredimachado/kedgr',
   examples: 'https://github.com/fredimachado/kedgr-examples',
   releases: 'https://github.com/fredimachado/kedgr/releases',
-  /** Latest stable release on GitHub. */
-  release: 'v3.1.0',
+  /** Latest stable release on GitHub when the docs were synced (scripts/sync-docs.mjs). */
+  release: source.release,
 } as const;
 
 export type NavLink = { label: string; href: string; external?: boolean };

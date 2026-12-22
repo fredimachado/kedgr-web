@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { buildDocs, type DocsBuild } from './split-guide.ts';
 
-export type DocsSource = { repo: string; branch: string; sha: string; files: string[] };
+export type DocsSource = { repo: string; branch: string; sha: string; release: string; files: string[] };
 
 const dir = new URL('../content/kedgr/', import.meta.url);
 
