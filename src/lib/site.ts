@@ -1,3 +1,5 @@
+import source from '../content/kedgr/source.json' with { type: 'json' };
+
 export const SITE = {
   name: 'Kedgr',
   tagline: 'Deploy and manage Docker apps from one terminal.',
@@ -6,8 +8,8 @@ export const SITE = {
   repo: 'https://github.com/fredimachado/kedgr',
   examples: 'https://github.com/fredimachado/kedgr-examples',
   releases: 'https://github.com/fredimachado/kedgr/releases',
-  /** Latest stable release on GitHub. */
-  release: 'v3.1.0',
+  /** Latest stable release on GitHub when the docs were synced (scripts/sync-docs.mjs). */
+  release: source.release,
 } as const;
 
 export type NavLink = { label: string; href: string; external?: boolean };
@@ -20,10 +22,10 @@ export const primaryNav: NavLink[] = [
 
 export type Version = { label: string; href: string; note?: string; external?: boolean };
 
-// The docs follow the main branch of the kedgr repository. Released versions live on GitHub.
+// The docs follow the latest stable release. Older releases live on GitHub.
 export const versions: Version[] = [
-  { label: 'main', href: '/docs/', note: 'these docs' },
-  { label: 'Releases', href: SITE.releases, note: SITE.release, external: true },
+  { label: SITE.release, href: '/docs/', note: 'these docs' },
+  { label: 'Releases', href: SITE.releases, external: true },
 ];
 
 export const footerLinks: { title: string; links: NavLink[] }[] = [

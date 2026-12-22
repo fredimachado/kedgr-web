@@ -12,7 +12,9 @@ import {
 
 const snapshot = (name: string) =>
   readFileSync(new URL(`../src/content/kedgr/${name}`, import.meta.url), 'utf8');
-const real = () => buildDocs({ guide: snapshot('user-guide.md'), spec: snapshot('spec-v1.md') });
+const REF = 'v9.8.7';
+const real = () =>
+  buildDocs({ guide: snapshot('user-guide.md'), spec: snapshot('spec-v1.md'), ref: REF });
 
 // A guide with the same shape as the real one, small enough to read.
 const tiny = (extra = '', stepBody = 'Body.') =>
@@ -47,7 +49,7 @@ const tiny = (extra = '', stepBody = 'Body.') =>
     extra,
   ].join('\n');
 const tinySpec = '# Spec\nSpec intro.\n## Summary\nSum.\n### Part\nText.\n';
-const build = (guide: string, spec = tinySpec) => buildDocs({ guide, spec });
+const build = (guide: string, spec = tinySpec) => buildDocs({ guide, spec, ref: REF });
 
 test('the real docs split into the expected groups and pages', () => {
   const { pages } = real();
@@ -134,17 +136,17 @@ test('a link to a repository file becomes a GitHub URL: tree for folders, blob f
   const step = r.pages.find((p) => p.slug === 'one')!;
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/main\/docs\/implementation-plan-v1\.md\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/v9\.8\.7\/docs\/implementation-plan-v1\.md\)/,
   );
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/tree\/main\/examples\/todo\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/tree\/v9\.8\.7\/examples\/todo\)/,
   );
   assert.match(
     step.body,
-    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/main\/deploy\/x\.yml#l3\)/,
+    /\]\(https:\/\/github\.com\/fredimachado\/kedgr\/blob\/v9\.8\.7\/deploy\/x\.yml#l3\)/,
   );
-  assert.match(r.intro, /tree\/main\/examples\/todo/);
+  assert.match(r.intro, /tree\/v9\.8\.7\/examples\/todo/);
 });
 
 test('an anchor that resolves nowhere fails the build and says which', () => {

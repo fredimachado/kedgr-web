@@ -35,7 +35,7 @@ The files the guide uses are in [`examples/todo/`](../examples/todo/). They pass
 
 - Run `kedgr help`, `kedgr -h`, or `kedgr --help` on its own to list the commands and see what each one does. These forms work without a manifest or CLI configuration and exit `0`.
 - `prod` is the environment in the story, of the project `todo`. The server is `192.168.50.5`, and its agent listens on `192.168.50.5:7710`.
-- Commands that target one environment need `-e prod`, which names the environment; `ui` can also choose a configured context at startup. Without `-e`, they read `KEDGR_ENV` from the shell (for example `export KEDGR_ENV=prod`). A given `-e` wins, including an empty one. `KEDGR_ENV` lives in the shell only; it is never written to the CLI configuration. `context current` also reads it to inspect the target offline. `context add`, `context list` and `context remove`, `agent token`, `state-restore` and `mcp` do not read it. The project comes from `--project`, else the `project` of `kedgr.yml` in the directory you run from, else the only project that has that environment. They find the CLI configuration file on their own, from the first of these that is set:
+- Without `--context`, commands that target one environment need `-e prod`, which names the environment; `ui` can also choose a configured context at startup. Without `-e`, they read `KEDGR_ENV` from the shell (for example `export KEDGR_ENV=prod`). A given `-e` wins, including an empty one. `KEDGR_ENV` lives in the shell only; it is never written to the CLI configuration. `context current` also reads it to inspect the target offline. `context add`, `context list` and `context remove`, `agent token`, `state-restore` and `mcp` do not read it. The project comes from `--project`, else the `project` of `kedgr.yml` in the directory you run from, else the only project that has that environment. They find the CLI configuration file on their own, from the first of these that is set:
 
   1. `--config <file>`
   2. the `KEDGR_CONFIG` environment variable
@@ -43,6 +43,10 @@ The files the guide uses are in [`examples/todo/`](../examples/todo/). They pass
 
   The file maps each project and environment to its agent and names the variable that holds its token. It never holds a token. Commands use the variable first, then look in the OS credential store when it is empty. A stored token belongs to that agent, project, environment and token variable, so another entry with a different variable cannot use it. Set `KEDGR_TOKEN_STORE=none` to disable the store. When none of the three is set, or the file is missing, the error names the path it looked for.
 
+- `--context PROJECT/ENV` selects a configured pair on exactly `context current`, `config validate`, `deploy`, `apply`, `ps`, `logs` and `server list`. It wins over `KEDGR_ENV`, even an invalid value. Repeating it, combining it with `-e` or `--project`, or using an invalid pair exits 2 before configuration, credentials or agent access. Commands using the shared change-flag parser, such as `restart` and `config show`, refuse an unsupported selector with `--context is not a flag of KEY` and exit 2 before reading configuration or credentials. Other parsers also refuse it with exit 2, but the wording differs. The shared read parser reports `unknown flag --context` when the command does not support it, including `describe`, `stats`, `df` and `checks accept public_ports`. Every such refusal prints the command's usage line. Local commands can report `unknown flag --context`, `flag provided but not defined: -context`, or `unknown argument --context`, depending on the command. An alias cannot select a target with it.
+- With `--context`, `config validate`, `deploy` and `apply` use the project's linked manifest directory. `--manifest-dir DIR` overrides the link for that invocation. The manifest must name that project. Missing, unreadable or mismatched files stop the command before its first request, with no fallback to the working directory. `config validate --config FILE` is allowed only with `--context`; ordinary validation stays offline and independent of CLI configuration.
+- `context current --context` inspects the configured pair without a checkout, links or credentials. It refuses `--manifest-dir`. Ordinary `context current` keeps `--manifest-dir`; an explicitly empty `--manifest-dir ""` disables local discovery.
+- An explicit-context deploy or apply prints one banner on stderr before its first request, even when stderr is redirected. It names the selected pair, full agent URL, absolute manifest directory, checkout revision when available and recorded `--commit` when given. Dry runs print it too. JSON stdout stays machine-readable. The terminal-only banner described below applies to invocations without `--context`.
 - `<token>`, `<password>` and similar in angle brackets are placeholders. The guide never prints a real token or secret. A secret is typed at a hidden prompt or piped in, so it never appears in a command line or in your shell history.
 - Flags can come in any order, before or after the app name. The one exception is `exec` and `run`: everything after `--` is the command to run.
 - The exit code matters. `0` means done. `1` means the command failed or the agent recorded an unsuccessful operation. `2` means invalid command-line usage. `3` means an AI agent's change is held for approval. `4` means the outcome of an admitted operation is unknown. `130` means you stopped the local command with Ctrl-C. Interactive `exec -i` and `run -i` forward the remote command's exit code.
@@ -95,9 +99,10 @@ A few decisions shape everything else:
 | Word | Meaning |
 | --- | --- |
 | **Project** | One application and what supports it, described by one manifest (`kedgr.yml`, key `project`). Unrelated to every other project. |
-| **Environment** | One named target of a project, such as `prod` or `dev`, with its overlay file. Every command names one with `-e`. There is no default. Two projects may both have `prod`. |
+| **Environment** | One named target of a project, such as `prod` or `dev`, with its overlay file. Select one with `-e`, `KEDGR_ENV`, or `--context PROJECT/ENV` on supported commands. There is no default. Two projects may both have `prod`. |
 | **Hosted environment** | A (project, environment) pair as an agent runs it, written `project/environment`. It owns its state, key, tokens, network, Docker objects and claimed names. It is the unit of isolation, of the deploy lock, of the state backup and of `destroy`. |
 | **Context** | One entry of the CLI configuration: a project's environment, the URL of its agent, and the variable that holds its token. `kedgr setup` writes it on the machine that runs it; `kedgr context add` writes it on any other. |
+| **Link** | A machine-local association from a project to its absolute manifest directory, shared by its environments. It contains no agent address or token. |
 | **App** | One thing Kedgr runs, named in the manifest: `api`, `postgres`, `redis`. |
 | **Kind** | How an app runs. `image` apps are Swarm services made from a registry image. `compose` apps are `docker compose` projects made from a Compose file in your repository. |
 | **Role** | A part of an image app that runs the same image with its own replica count, command, health check and resources. The API has one role, `web`. You could add a `worker` role later. |
@@ -281,11 +286,12 @@ The steps run in this order. Each one checks first and only acts when something 
 | `connect` | Connects over SSH, or locally, and finds out whether it is root or can `sudo`. |
 | `check` | Confirms Linux with systemd, a supported CPU and an assigned listen address, and checks the desired configuration for conflicts. Before provisioning, live setup also refuses an unusable binary source, an unavailable required release, an invalid supplied key or an occupied listen address. |
 | `docker` | Confirms Docker Engine is installed (version 25 or newer), enabled at boot and running. Installs it with Docker's official script when it is missing (unless `--no-install-docker`), and starts it when it is stopped. A Docker you did not install is never upgraded or reconfigured. Before a server joins the cluster, `preflight` requires its Docker build to match the agent server's. |
-| `swarm` | Turns on Swarm with your private address as the advertise address, with the management port on that address only. A server that already is a manager keeps its Swarm. A worker in another Swarm stops the run. |
+| `swarm` | Turns on Swarm with your private address as the advertise address, with the management port on that address only. A server that already is a manager keeps its Swarm. If its TCP 2377 socket listens on every address, setup reports firewall or re-creation guidance and keeps the step OK. Setup never repairs that binding automatically; see the port guidance in [Add a second server](#add-a-second-server). A worker in another Swarm stops the run. |
 | `network` | Creates the encrypted attachable overlay network for this hosted environment (`todo-prod` by default, or the name in the manifest), unless it exists. Existing unencrypted networks are kept. An existing network that is not an attachable overlay stops the run. Setup also checks the ingress and shared overlay subnets against the host's assigned network prefixes. |
 | `user` | Creates the `kedgr` system user and adds it to the `docker` group. |
 | `binary` | Installs the Kedgr binary as `/usr/local/bin/kedgr` (see "Where the binary comes from"). |
 | `label` | When setup picks a server from the manifest's `servers`, sets `kedgr.server=<name>` on its Swarm node (refusing if the node already carries another name: `server at ADDRESS is named OTHER in the cluster; use that name`) and applies `servers.<name>.labels`. |
+| `trivy` | When daily vulnerability scans are enabled (`--enable-trivy`, or preserved from the agent's saved configuration), verifies and installs the pinned Trivy executable at `/usr/local/lib/kedgr/trivy`, prepares the private scanner directory, and reports the server's time zone and next local scan. When scans are disabled, reports `scans are off` and downloads nothing. |
 | `key` | Prepares `/var/lib/kedgr/environments/todo/prod/state` and its encryption key at `/var/lib/kedgr/environments/todo/prod/key`. It also prepares `/var/lib/kedgr/cluster/state` and its independent key at `/var/lib/kedgr/cluster/key`. Setup preserves existing keys. |
 | `token` | Creates the first `admin` token. The agent keeps only its digest. |
 | `config` | Writes `/etc/kedgr/agent.json`. It sets the listen address, `docker_socket` (`/var/run/docker.sock`), the cluster paths, and the hosted environment's state directory, key file, `protected` setting, network and tokens. |
@@ -307,6 +313,7 @@ Every step ends with one status, shown as a glyph: `✓` for `ok` (nothing to ch
 ✓ network     created network todo-prod
 ✓ user        created the kedgr user, added it to the docker group
 ✓ binary      uploaded this CLI (v0.1.0-me), sha256 58eb0c5853b3
+✓ trivy       scans are off
 ✓ key         prepared /var/lib/kedgr, prepared /var/lib/kedgr/environments, prepared /var/lib/kedgr/environments/todo, prepared /var/lib/kedgr/environments/todo/prod, prepared /var/lib/kedgr/environments/todo/prod/state, generated an encryption key on the server, prepared the cluster state directory and key
 ✓ token       created an admin token named admin
 ✓ config      created /etc/kedgr/agent.json (listen 192.168.50.5:7710, 1 environment)
@@ -338,7 +345,17 @@ This sample is a non-terminal run with no credential store, so the token comes *
 
 > **Good to know.** The next steps are written for the run you made. They name `--config` only when you gave it to setup; without it, the commands find the CLI configuration on their own. The secret, ingress and deploy commands name `--project` only when setup ran without a manifest. With one, each of those commands reads the project from `kedgr.yml` in the directory you run it from, or in `--manifest-dir`. Relative `--manifest-dir` and `--config` resolve from the directory where you ran setup, so return there before the other commands.
 
-After a successful text-mode setup with a loaded manifest, terminal input and an available admin token, setup runs the secrets guide after the summary and any token, before printing next steps. It generates declared secrets and asks for the remaining values without echoing them; Enter skips a value. When the guide finishes, next steps name any secrets still missing. If it cannot finish, setup keeps the manual secret commands. A pipe or `--json` skips the guide and prints those commands. A dry run also skips the guide. The guide does not change the setup exit status.
+After a successful text-mode setup with a loaded manifest, terminal input and an available admin token, setup runs the secrets guide after the summary and any token, before printing next steps. It generates declared secrets and asks for the remaining values without echoing them; Enter skips a value. When the guide finishes, next steps name any secrets still missing. If it cannot finish, setup prints recovery instructions when available, otherwise manual secret commands. A pipe or `--json` skips the guide and prints those manual commands. A dry run also skips the guide. The guide does not change the setup exit status.
+
+#### Cloudflare during setup
+
+If managed Cloudflare ingress is missing eligible manifest fields, such as `account_id` or `api_token_secret`, setup names the exact overlay file and prints the missing fields and a YAML snippet. An unknown account uses a clearly marked placeholder; `kedgr cloudflare login` and `kedgr cloudflare accounts` can discover the account ID. Setup then returns its validation failure before SSH or activation. It does not sign in, open a credential store or change source files. Fix the named overlay and retry. A missing or invalid connector image keeps the ordinary validation error rather than this guidance.
+
+After successful activation, the [Cloudflare choices](#cloudflare-choices-in-the-secrets-guide) use the newly activated server and the manifest captured by setup. They do not select another saved server or look up another admin credential. The Cloudflare guide requires terminal input and output and runs outside CI, JSON and dry-run modes. `--remove` and failed activation never run it.
+
+Choosing Configure later leaves the missing-secret next steps. A held or uncertain installation also leaves setup successful, but prints its outcome and recovery command before the other outstanding secrets, ingress and deploy steps. Follow that recovery command first, then finish the named missing secrets, including any skipped or not yet visited. The guide stops writing secrets while installation is pending. Recovery retains `--config <config-file>` when explicitly supplied to setup; `cloudflare connect --resume` does not accept `--manifest-dir`. Setup's admin-token reporting is unchanged. Cloudflare session and API-token values never appear in setup reports, SSH commands or session diagnostics.
+
+Other guide failures with recovery instructions, such as a failed candidate verification, also print recovery and outstanding ordinary-secret steps instead of generic manual secret commands. Failures without recovery instructions keep the manual next steps. Neither changes setup's successful exit status.
 
 A **second run** keeps the existing token and shows no new token. With a stored token it reports:
 
@@ -363,6 +380,7 @@ pg
   ✓ user        kedgr, in the docker group
   ✓ binary      this CLI (v0.0.1-test) is installed
   ✓ label       kedgr.server=pg tier=db
+  ✓ trivy       scans are off
   ✓ key         the key and the state directory are in place
   ✓ token       the tokens of /etc/kedgr/agent.json are kept
   ✓ config      updated /etc/kedgr/agent.json (listen 192.168.50.5:7710, 1 environment)
@@ -384,6 +402,7 @@ api1
   ✓ network     todo-prod carries traffic to pg (encrypted)
   ✓ label       kedgr.server=api1
   ✓ rotate      no join token was used
+  ✓ trivy       scans are off
   ✓ node        kedgr-node is current
   ✓ verify      the agent sees api1: ready, active, node current
 setup of todo/prod on pg, api1: done
@@ -407,11 +426,11 @@ Exit codes: `0` all steps fine, `1` a step failed (the output names it) or the m
 
 Setup installs the version of Kedgr that runs it. It picks the source in this order:
 
-1. `--binary <path>`, a Linux build for the server's architecture. Setup checks that it is an ELF executable of that architecture, and nothing else: you vouch for that file.
+1. `--binary <path>`, repeatable with one Linux ELF executable per architecture. Setup selects each server's build by its ELF machine, regardless of file order or basename. Duplicate architectures and invalid files are refused. You vouch for the builds; setup does not authenticate them.
 2. **This CLI**, when it is a Linux build for the server's architecture. It uploads itself.
 3. **The release download.** During the `check` step, the server fetches `checksums.txt` and `checksums.txt.sig` for the CLI's version from the release site. The CLI checks that the signature covers that `checksums.txt` for exactly its own version, made with a Kedgr release key built into the CLI. A CLI with no release key, a missing file or a signature that does not verify stops the `check` step, which names the check, before setup changes anything on the server. Later, in the `binary` step, the server downloads `kedgr-linux-<arch>` and compares it with the SHA-256 that the signed file lists. A mismatch stops setup with `checksum mismatch` before it stages or activates the agent. By then the earlier steps may already have installed Docker, initialized the Swarm, created the network and added the `kedgr` user. The base URL is GitHub's releases unless `KEDGR_RELEASE_URL` says otherwise (`https`, or `http` on a loopback or private address).
 
-A development build on macOS or Windows has no release to download, so give it `--binary`.
+A development build on macOS or Windows has no release to download, so give it `--binary`. For a mixed amd64/arm64 cluster, pass both builds in the same setup command. Every selected target needs a matching custom build, even if it already has that binary installed. Live runs and dry runs check the agent and all selected workers at the initial `check`, before provisioning changes. An invalid custom set never falls back to the CLI or a release. Automatic-source dry runs retain their existing deferred binary errors.
 
 #### Verifying a release
 
@@ -493,6 +512,8 @@ The previous binary stays beside the new one as `kedgr.old`, or `kedgr.exe.old` 
    ```
 
    The default variable name is `KEDGR_<PROJECT>_<ENVIRONMENT>_TOKEN`. An environment that already has a `token_env` keeps it, and other environments in the file are kept as they are. You can edit this file by hand: unknown keys are refused. The commands find this file on their own, so `--config` is only needed for another file.
+
+   Local project directories belong in the adjacent links file, never in an environment entry. See [Link a local checkout](#link-a-local-checkout).
 
    An environment entry can also include a `"host": "rack-1"` display label for the startup picker. Use 1 to 63 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. Setup preserves an existing label. Older CLIs refuse a configuration file that contains the `host` key.
 
@@ -672,6 +693,9 @@ What you give up:
 | `--protected` | Mark the environment as protected, when the directory has no manifest. |
 | `--no-install-docker` | Stop if Docker is missing instead of installing it. |
 | `--cluster-alerts FILE\|none` | Replace the server's alert destinations from YAML, or clear them with `none`. Omitting the flag keeps the saved settings. |
+| `--enable-trivy` | Enable daily Trivy vulnerability scans (defaults to `02:00` local time on first enable, or preserves the saved hour). In a multi-server manifest, run setup without `--server`, `--host` or `--local` so every server updates together. Every registered node must be covered by the selected manifest. |
+| `--trivy-hour H` | Set the local hour (`0`–`23`) for daily Trivy scans. Requires `--enable-trivy`. |
+| `--disable-trivy` | Disable daily Trivy vulnerability scans while leaving the installed binary and cache inert. Omitting both `--enable-trivy` and `--disable-trivy` preserves the saved setting. Every registered node must be covered by the selected manifest. |
 | `--cluster-secret NAME` | Write one server alert credential on an installed agent. This maintenance command uses the setup host selector and briefly stops and starts `kedgr.service`. |
 | `--remove` | Remove one hosted environment after destroying its applied apps. The server must still host another environment. |
 | `--leave` | Drain and remove a non-agent server from the cluster. Select it with `--server NAME` or a `--host` matching exactly one listed server's `ssh`. Unmatched hosts and the agent's own server are refused; multiple SSH matches require `--server`. |
@@ -679,14 +703,14 @@ What you give up:
 | `--dry-run` | Check and report what would change, without changing anything. |
 | `--json` | Report as JSON. |
 | `--verbose` | Print each command setup sends, and its exit status, on standard error. With `--dry-run`, also the commands a real run would send. Standard output does not change. |
-| `--binary <path>` | Install this Linux build of Kedgr instead of this CLI or the release. |
+| `--binary <path>` | Repeat with one Linux build per architecture instead of this CLI or the release. Setup matches ELF machines to all selected targets at `check`. |
 | `--key-file <path>` | Install a saved encryption key (exactly 32 bytes) instead of generating one. Used when you [rebuild a server](#step-15-rebuild-a-server). It never replaces a different key that is already on the server. |
 | `--new-token` | Add another `admin` token, when the first one is lost. |
 | `--show-token` | Print the newly created admin token as well as saving it. |
 
 If the directory has a manifest, setup reads the project, `network`, `protected` and the server's SSH destination (`servers`) from the merged manifest of the environment. A `--project` or `--network` flag that disagrees with the manifest is an error. With no `kedgr.yml` and no `--project`, setup stops and asks for `--project NAME`. Without a manifest or `--network`, the network defaults to `<project>-<environment>`.
 
-Server alert destinations use a YAML file with the same reminder, Telegram and webhook fields as manifest alerts. The file holds secret names. Set each value separately through SSH or `--local` as an operator who can run setup with root privileges. An agent API token has no access to server alert credentials.
+Server alert destinations use a YAML file with the same reminder, Telegram and webhook fields as manifest alerts. The file holds secret names. Set each value separately through SSH or `--local` as an operator who can run setup with root privileges. An agent API token has no access to server alert credentials. A person's admin token can accept current public-port evidence with `kedgr checks accept public_ports`; that changes monitoring, not these credentials or destinations.
 
 ```yaml
 reminder: 4h
@@ -704,6 +728,76 @@ kedgr setup -e prod --project todo --host ops@10.0.0.5 --cluster-alerts server-a
 ```
 
 Each `--cluster-secret` command reads one hidden or piped value and can preload or replace a credential. It starts the agent again and verifies startup. Hosted workloads keep running during the service interruption. Add `--dry-run` to preview the operation without reading a value. `--cluster-alerts none` clears the destinations and keeps the cluster state and key.
+
+#### Daily vulnerability scans
+
+Daily scans are opt-in. With a CLI and agent that include Trivy support, enable them for the selected environment's cluster:
+
+```bash
+kedgr setup -e prod --enable-trivy
+kedgr setup -e prod --enable-trivy --trivy-hour 23
+```
+
+First enable defaults to 02:00 on each server's local clock. The hour accepts decimal integers from 0 through 23 and requires `--enable-trivy`. Setup reports each server's time zone, numeric offset and next local run, so check the output on UTC hosts. A copied `/etc/localtime` supplies its daylight-saving rules when readable and at most 64 KiB; setup labels it `localtime` and shows the next run's offset and abbreviation. If no usable zone rules are available, setup uses the observed numeric offset and labels the zone unknown. There is no cron expression or manifest key. `kedgr help setup` includes:
+
+<!-- kedgr-output: help-setup.golden lines=1-4 -->
+```text
+usage: kedgr setup -e ENV [--host USER@SERVER | --server NAME | --local] [--project NAME] [--listen ADDRESS:PORT] [--network NAME] [--protected]
+                    [--manifest-dir DIR] [--binary PATH]... [--key-file PATH] [--new-token] [--show-token] [--config PATH]
+                    [--no-install-docker] [--cluster-alerts FILE|none] [--enable-trivy [--trivy-hour H] | --disable-trivy]
+                    [--dry-run] [--json] [--verbose]
+```
+
+For two UTC servers, the scanner steps report the agent and node directories separately:
+
+<!-- kedgr-output: setup-trivy.golden -->
+```text
+  ✓ trivy       installed trivy v0.77.0 and prepared /var/lib/kedgr/trivy (daily at 02:00 UTC (+0000), next 2026-12-15 02:00 +0000 UTC)
+  ✓ trivy       installed trivy v0.77.0 and prepared /var/lib/kedgr-node/trivy (daily at 02:00 UTC (+0000), next 2026-12-15 02:00 +0000 UTC)
+```
+
+Ordinary setup reruns preserve the saved setting. While scanning remains enabled, rerunning setup with `--enable-trivy` keeps the hour unless you supply another. Disabling removes the saved scanner configuration; enabling after a disable defaults to 02:00 unless you give `--trivy-hour`. In a multi-server manifest, an explicit enable, hour change or disable requires full-cluster setup, without `--server`, `--host` or `--local`. Every explicit request, including a repeated enable or disable, checks the agent's authoritative registrations at `check`, in live runs and dry runs. The selected manifest must cover every registered node by its actual Swarm node ID, even if that node belongs to another hosted environment or is stopped. Names and addresses cannot establish coverage. An unlisted registration stops setup before configuration changes or scanner downloads. A stale registration may need the existing leave or removal workflow; setup never unregisters it automatically. A node-only setup without these flags inherits the agent's saved setting, including when adding a node. Upgrade the agent first, then nodes. Protocol 2 nodes still support Compose, but need an upgrade for scans; protocol 1 is unsupported.
+
+If the installed agent lacks the registration reader, first run setup without Trivy flags to upgrade it while preserving the saved settings and scanner state. Upgrade the agent before the nodes, then retry the explicit setting with a manifest covering all registered nodes. An ordinary no-flag upgrade and node-only inheritance do not require the new reader.
+
+An incomplete manifest is refused:
+
+<!-- kedgr-output: setup-trivy-coverage.golden -->
+```text
+✖ check       the manifest does not cover every registered node; use a manifest that includes every registered node to change Trivy settings
+```
+
+An older or unreadable registration inventory requires an ordinary upgrade first:
+
+<!-- kedgr-output: setup-trivy-upgrade.golden -->
+```text
+✖ check       could not verify all registered nodes; upgrade the agent with setup without Trivy flags and retry
+```
+
+A target whose Swarm identity cannot be verified is refused:
+
+<!-- kedgr-output: setup-trivy-identity.golden -->
+```text
+✖ check       could not verify a setup target's Swarm node ID
+```
+
+To stop scanning:
+
+```bash
+kedgr setup -e prod --disable-trivy
+```
+
+Disable stops scheduled scans and collection, removes Trivy checks and reminders silently, and leaves the binary and private cache on disk. It sends no recovery notification. The disabled choice survives setup reruns. Re-enabling waits for a new successful assessment before treating coverage as complete. A fresh installation without these flags downloads nothing for Trivy and starts no scanner or collector.
+
+A server scans only at its daily slot. Restarting skips missed slots rather than starting a daytime catch-up scan. A saved slot claim prevents duplicate runs across restarts, and runs never overlap. If daylight saving skips the selected hour, that day has no run; if the hour repeats, only its first occurrence runs.
+
+Setup installs pinned Trivy v0.77.0 for Linux amd64 or arm64 at `/usr/local/lib/kedgr/trivy`, verifying the archive and executable against hashes compiled into Kedgr. The installation directory and executable must both be regular, non-symlink paths owned by root with mode 0755. Setup refuses unsafe or unreadable installation metadata. Matching pinned bytes with changed ownership or permissions are repaired without a download, including removal of special mode bits; the next run reports the scanner current. Downloads have a 300-second total limit and a 128 MiB archive cap. Wget-only hosts need GNU `timeout` and util-linux `prlimit`; setup refuses the download if either limit cannot be applied. When a server has running managed images, it updates its own advisory database and scans its local running managed Swarm tasks and Compose containers. With no running managed images, the daily run publishes an empty success without starting Trivy. Unrelated containers, stopped workloads, one-offs and temporary helpers are excluded. Replicas and owners sharing an immutable local image ID share one scan on that server. During a rolling update, both images are scanned while both run. A moved tag cannot change the scanned image, and scanning never pulls a replacement. A local tag that looks like a full image ID can make Trivy resolve a different image and fail the scan. Kedgr rejects that image's report and keeps the previous findings.
+
+Scans run independently of deployment and monitoring, without the deploy lock. Every invocation, including database updates, verifies CPU niceness 19 and idle I/O priority, equivalent to `ionice -c 3`, in the scanner process tree. If either priority cannot be applied, scanning fails with a warning instead of falling back to normal priority. These settings reduce contention; they cannot guarantee zero impact. Linux I/O scheduler support varies, and Docker daemon work can run outside the scanner's priority settings.
+
+Each server scans one image at a time with Trivy parallelism one. The daily run is limited to one hour, a database update to ten minutes and an individual image scan to fifteen minutes. Output is bounded. Shutdown cancels and reaps scanner processes.
+
+Scanner data is private to `kedgr`, under `/var/lib/kedgr/trivy` on the agent and `/var/lib/kedgr-node/trivy` on nodes. `cache/` holds persistent database and scan data. Each invocation uses a private directory under `tmp/` for Docker image exports and temporary files, removed after success, failure or cancellation. Startup reclaims abandoned temporary files. There is no hard temporary-byte quota. Allow free space for the persistent database and the exported contents of the largest image, in addition to Docker's own storage. If storage fills, the attempt fails, coverage becomes incomplete and previous findings remain. The [real-service record](real-service-verification.md) gives observed cache and temporary-space use; sizes vary with images and advisory data.
 
 #### What setup leaves on the server
 
@@ -753,7 +847,7 @@ kedgr setup --remove --project todo -e prod --host ops@192.168.50.5
 
 Use `--config` consistently if you keep your CLI configuration in a separate file. The usual manifest and destination options also work with removal. The server's `agent.json` supplies the actual state path, key path and network. Setup refuses removal of the last hosted environment, and of a copy that moved to another server: `kedgr migrate --cleanup` removes that one, and retires the agent when it was the last environment. It also removes the stopped copy a given-up move left on the new server.
 
-Setup removes the selected entry from `agent.json` and briefly restarts the shared agent. If the restart fails, setup invokes the activation guard to restore the previous configuration and stops before cleanup. After confirmation, setup archives the state to `<state_dir>.removed-<UTC timestamp>` and prints the exact path. It removes the server key and its rotation files. Keep the matching saved key if you may need to recover encrypted values from the archive. Use `--purge` to delete this removal's state. Previous archives and saved key copies on your machine survive either choice.
+Setup removes the selected entry from `agent.json` and briefly restarts the shared agent. If the restart fails, setup invokes the activation guard to restore the previous configuration and stops before cleanup. After confirmation, setup archives the state to `<state_dir>.removed-<UTC timestamp>` and prints the exact path. It removes the server key and its rotation files. Keep the matching saved key if you may need to recover encrypted values from the archive. Use `--purge` to delete this removal's state. With `--purge`, setup also removes the environment's now-empty directory under `/var/lib/kedgr/environments/<project>` and the project's directory when it is empty. Previous archives and saved key copies on your machine survive either choice.
 
 An unused environment network is removed. A network still used by a container or service is reported as kept. If setup cannot establish that Docker is already running, it stops instead of opening the Docker socket. After server cleanup, setup removes a local context it can verify belongs to the selected server. If the address is ambiguous, such as a loopback URL through an SSH tunnel, setup keeps the entry and prints the explicit context removal command. If the local write fails, retry the same removal to finish the update.
 
@@ -765,7 +859,7 @@ To delete an OS-stored token too, run `kedgr context remove --project todo -e pr
 
 #### Alerts about the server
 
-One monitor per agent checks the server's disk, memory, Docker storage, public ports and reboot status. In a multi-server cluster it also checks each registered server's node (`server:<name>`, warning when one protocol behind and critical on any fault), Swarm manager quorum (`swarm_managers`, warning on an even count and critical when a manager is unreachable), whether ready Swarm nodes report the same Docker version (`docker_versions`, warning when they differ), and each remote server's disk mounts (`disk:<server>:<mount>`, while the agent's own server keeps `disk:<mount>`). Configure the server's channels using [setup](#the-other-setup-options). Read its stored checks with `kedgr checks --cluster -e prod` from any environment on the server. Each running environment still sends its own critical `hosted:<project>/<environment>` alert for an environment that failed to start, and a recovery after repair and restart.
+One monitor per agent checks the server's disk, memory, Docker storage, public ports and reboot status. In a multi-server cluster it also checks each registered server's node (`server:<name>`, warning when one protocol behind and critical on any fault), Swarm manager quorum (`swarm_managers`, warning on an even count and critical when a manager is unreachable), whether ready Swarm nodes report the same Docker version (`docker_versions`, warning when they differ), and each remote server's disk mounts (`disk:<server>:<mount>`, while the agent's own server keeps `disk:<mount>`). Configure the server's channels using [setup](#the-other-setup-options). Read its stored checks with `kedgr checks --cluster -e prod` from any environment on the server. Public-port acceptance uses a person's admin token and applies across those hosted environments; managing the server's alert credentials still requires privileged setup. Each running environment still sends its own critical `hosted:<project>/<environment>` alert for an environment that failed to start, and a recovery after repair and restart.
 
 #### Another laptop
 
@@ -778,6 +872,106 @@ kedgr context add --project todo -e prod --url "http://192.168.50.5:7710" --toke
 That prints `added todo/prod at http://192.168.50.5:7710 to … (token in $KEDGR_TODO_PROD_TOKEN)`. With `--save-token`, it reads the token (hidden at a terminal, or from a pipe) and, when the save succeeds, prints `saved the token of todo/prod in the …`. An unavailable or unconfirmed save keeps the entry, so you can set `$KEDGR_TODO_PROD_TOKEN` without adding it again. Without `--save-token`, set the variable to a token you saved privately. The first machine's credential store is local to it; use `--show-token` when making a new token if you also need a copy. `kedgr context list` shows each context, whether its variable is set (`yes` or `no`), and whether a token is `stored`, `not stored`, or `unknown` if the store is unavailable. Add `--check` to ask each configured agent whether it answers for that project and environment. It prints every row and exits 1 if any check fails. It never shows the token. `kedgr context remove --project todo -e prod` removes the entry and keeps any stored token. Add `--delete-token` to delete the stored token first. `kedgr agent token --project todo -e prod --config /etc/kedgr/agent.json` prints a `context add` line for another machine; without `--config` the URL is `http://ADDRESS:PORT` for you to fill in.
 
 Add `--host LABEL` to set the context's display label. Omitting the flag keeps any existing label. Pass `--host ""` to clear it and remove the `host` key from the file.
+
+#### Link a local checkout
+
+`kedgr context link [--manifest-dir DIR] [--replace]` remembers the directory
+containing a project's manifest. It searches `kedgr.yml` first, then
+`.kedgr/kedgr.yml`, starting in the current directory or `DIR`. An unreadable,
+malformed or invalid root manifest stops the search. If both are absent, the
+error names both candidates. A failed link leaves the links file unchanged.
+Linking the same directory again succeeds without rewriting it. Replacing a
+different directory requires `--replace` and otherwise reports both paths.
+A link can be saved before any context exists; it does not create a context.
+
+The selected configuration has its own adjacent links file. `config.json` uses
+`config.links.json`. Kedgr removes one final `.json` suffix without regard to
+case, then adds `.links.json`: `work.json` uses `work.links.json`, while
+`team.conf` uses `team.conf.links.json`. The entire file maps project names to
+absolute native directories. It changes no configuration, token or agent format.
+Different configuration files keep their links separate.
+
+`kedgr context list --tree` groups contexts by full agent URL, including path
+prefixes, and shows host labels and a directory or `unlinked` per pair. It makes
+no agent requests. Orphaned links appear separately; remove one with
+`kedgr context unlink --project NAME`. Add `--check` to verify configured pairs
+with their own credentials and discover hosted names. A hosted name without a
+local context at that URL is `unconfigured`, never checked with another
+context's credential. A credential is read at most once per configured entry
+in that listing. `--tree --json` is a usage error, exit 2. Flat text and JSON
+keep their existing formats.
+
+Unlink removes only the directory association. Contexts and tokens stay intact.
+Repeating unlink succeeds and reports that the project is already unlinked.
+A malformed links file stops commands that require it and leaves it intact.
+It does not stop ordinary remote commands, explicit-context remote reads,
+`context current`, flat listing or dashboard access. An unavailable checkout,
+an unreachable agent and an unhealthy app have separate diagnostics.
+
+##### Worked example
+
+Suppose `/work/shop` contains this `kedgr.yml`:
+
+```yaml
+project: shop
+apps:
+  api:
+    kind: image
+    image: example.com/shop/api
+    roles:
+      web: {}
+```
+
+Use a separate configuration for the example. The commands below need no agent
+or token. Paths are examples; use absolute directories on your machine.
+
+```bash
+export KEDGR_CONFIG=/tmp/shop-context/config.json
+export KEDGR_TOKEN_STORE=none
+kedgr context add --project shop -e prod --url http://prod.example.com/agent --token-env KEDGR_SHOP_PROD_TOKEN
+kedgr context add --project shop -e staging --url http://staging.example.com/agent --token-env KEDGR_SHOP_STAGING_TOKEN
+kedgr context link --manifest-dir /work/shop
+kedgr context list --tree
+kedgr config validate --context shop/prod
+kedgr config validate --context shop/staging
+```
+
+The link command prints `linked shop to /work/shop`. Both environments use that
+checkout. With neither token variable set and the credential store disabled,
+the tree prints `unknown` for credential status:
+
+```text
+http://prod.example.com/agent
+  shop/prod  /work/shop  unknown
+http://staging.example.com/agent
+  shop/staging  /work/shop  unknown
+```
+
+Each validation prints `manifest valid`. To validate a temporary copy with the
+same `project: shop`, run:
+
+```bash
+kedgr config validate --context shop/prod --manifest-dir /work/shop-preview
+```
+
+The saved link stays `/work/shop`. With a token available, `kedgr ps --context shop/prod`,
+`kedgr logs api --context shop/prod` and `kedgr server list --context shop/prod`
+inspect that agent from any directory, even when the checkout is unavailable.
+`kedgr context current --context shop/prod` is offline.
+
+If the checkout moves, validation and deploy stop with the old path and relinking
+guidance. Restore the checkout or link its new directory deliberately:
+
+```bash
+kedgr context link --manifest-dir /work/shop-moved --replace
+kedgr context unlink --project shop
+kedgr context unlink --project shop
+```
+
+These print `linked shop to /work/shop-moved`, `unlinked shop`, then
+`shop is already unlinked`. Removing this mapping leaves both contexts and
+tokens intact. After unlinking, file commands need a new link or an explicit
+`--manifest-dir`; remote reads still use the configured pair.
 
 #### A server set up before projects
 
@@ -837,7 +1031,7 @@ The agent's checks are:
 | `drift:<app>` | A warning, not a failure: what an app runs differs from its applied release. See **Drift** in step 8. |
 | `compose_log_limit` | A warning, not a failure: services of deployed Compose apps whose logs grow without a size limit. See **Log rotation** in step 2. |
 | `memory_limit` | A warning, not a failure, shown only when Docker reports that it cannot limit memory: an app's `resources.memory` is then not enforced. See **On a Raspberry Pi** in [step 1](#step-1-prepare-a-server-and-set-it-up). |
-| `public_ports` | A warning, not a failure: TCP ports that listen on an address that is not loopback, private or VPN, and the ports that containers publish on one. Each port says what it is where Kedgr knows it, such as `2375 Docker API without TLS` or `5432 PostgreSQL`. Ports 22, 80 and 443 are listed without a warning. A listening port is not proof that it is reachable, because a firewall may sit in front. |
+| `public_ports` | A warning, not a failure: unaccepted TCP bindings on an address that is not loopback, private or VPN, including container publications. Docker publications identify the container and image repository when available. Each port says what it is where Kedgr knows it, such as `2375 Docker API without TLS` or `5432 PostgreSQL`. Ports 22, 80 and 443 are listed without a warning. Accepted bindings are included in the complete check detail with ` (accepted)` and do not warn. A listening port is not proof that it is reachable, because a firewall may sit in front. |
 | `reboot_required` | A warning, not a failure: the host has a reboot pending, and the packages that asked for it when the host lists them. A host without the update notifier has no such check. |
 | `servers` | Each server's `kedgr node` state in the cluster. Warns without failing the exit code when a node is `behind`, and fails critically on any fault (`unregistered`, `unreachable`, `refused`, `mismatch`, `unsupported`) or when the cluster's node list is unavailable. |
 | `docker_versions` | Ready Swarm nodes report the same Docker version. Warns without failing the exit code when they differ, or when a ready node's version is missing. Never critical. |
@@ -846,6 +1040,8 @@ The agent's checks are:
 A backup, a credential, an alert or a host warning in trouble does not make `doctor` exit non-zero: that is an alert, not a fault of the agent. The two host checks change nothing on the server. The firewall and the packages stay with your provisioning.
 
 `doctor` evaluates public ports and reboot status live. It also checks whether the server's configured alert credentials are usable, or tells you to run `kedgr setup --cluster-alerts FILE` if the server has no destinations. `checks --cluster` shows the last stored results of the monitor.
+
+A public binding's identity is its canonical address and TCP port. IPv4 and IPv6 wildcards are distinct; a changed address or port is a new binding. For a port published by a container, Kedgr shows the container name and image repository when Docker supplies usable values. It omits image tags and digests and shortens long container names and repositories with `…`. If neither value is available, the note reads ` (published by a container)`. A binding stays accepted when its publisher changes or Docker cannot supply the note. Unaccepted warning bindings appear first, then unaccepted ports 22, 80 and 443, then accepted bindings, with each group ordered by port and address. Quiet ports can also be accepted and marked. A missing source makes the reading unknown unless available evidence already warrants a warning; it never proves that a binding disappeared. Acceptance requires both host sockets and Docker publications to be readable and replaces the whole accepted set. Stored check detail is cut at 512 bytes, and incident alerts and reminders carry that shortened detail. Trailing bindings and the reachability note may be cut off; accepted bindings come last. A finding-only alert names only the new findings and is cut at 4000 bytes. `kedgr checks accept public_ports` prints the complete list.
 
 `kedgr agent-info` prints the environment, the host name, whether the agent is protected, and its version. A capable agent also reports `effective_protected` (configured or sticky protection). A legacy agent omits that field.
 
@@ -931,6 +1127,7 @@ aliases:
 `kedgr console -e prod` runs `kedgr exec api --role web -e prod -- bin/console`. The CLI expands the alias before it checks any flag, so the agent gets an ordinary request, and the scope, the approval and the audit log are those of the command it stands for. Anything else you type after the name is added at the end: `kedgr console -e prod ls` runs `bin/console ls`. The aliases are read for the environment you name with `-e`, or else `$KEDGR_ENV` when `-e` is omitted, so an overlay such as `kedgr.prod.yml` can hold them. A given `-e` wins. The `-e`, `--config` and `--manifest-dir` given with an alias are used to find it, and `--manifest-dir` is passed on only to commands that take it.
 
 - The words are separated by spaces. Quotes are not interpreted, so a value with a quote is refused.
+- An alias cannot select a target through `--context`. Words after `--` in an expanded alias reach the remote command unchanged, including literal `--context` text.
 - `-e` and `--config` cannot be in an alias. You give the environment on the command line or with `$KEDGR_ENV`.
 - An alias cannot take the name of a built-in command, such as `deploy`, `ps` or `update`. Its first word must be a command that talks to the agent, not another alias, `mcp`, `ui` or `setup`. If a manifest already has an alias named `update`, `kedgr update` runs the built-in command instead, and every alias in that manifest is refused with `alias update shadows the built-in command update` until that alias is renamed.
 - `kedgr config validate` checks the aliases and names the one that is wrong. A manifest holds at most 64.
@@ -1098,7 +1295,7 @@ services:
 | `drain_timeout` | Swarm's stop grace period for requests in flight. After Kedgr confirms candidate health, it allows this duration plus 15 seconds for Swarm to complete the update and the old tasks to drain. | `30s` |
 | `start_attempts` | How many failed task starts a rollout tolerates before it gives up (1 to 10). Does not apply to an update of a start-first role with a Docker health check, which gives up at the first failed start; applies to first deploys, updates from 0 replicas, stop-first roles and uptime roles. | `3` |
 | `retain` | How many recent releases and, separately, terminal operation journals to keep for the app. At least 1. The applied release is kept as well. | `5` |
-| `verify` | Whether the deploy checks, at its end, that each role's port and hostnames answer. A failed check warns and never fails the deploy. | `true` |
+| `verify` | Whether the deploy checks published hostnames from outside. Image apps also check each role's port on the shared network. Failed checks only warn. `false` does not disable role readiness, hostname preflight or the Compose readiness hold for deploys that run `up`. | `true` |
 
 With the example values, Docker marks a container that never becomes healthy as unhealthy after about 75 to 90 seconds, within one 120-second progress window.
 
@@ -1154,6 +1351,42 @@ These run during a deploy. [Step 6](#step-6-ship-a-new-version-of-the-api) expla
 | `stateful` | `true` means a command that would recreate or remove this app is refused unless it carries `--allow-recreate` and an admin token. Once a release with `stateful: true` is applied, a deploy that drops it or changes the app's kind is refused until an admin runs `kedgr stateful clear <app>`. |
 | `project_name` | The Compose project name. Default `<project>-<environment>-<app>`, so `todo-prod-postgres`. Compose names volumes after it, so **never change it** once the app holds data. Set it to the existing name when you adopt a running project. |
 | `placement` | Where the Compose app runs. Only `placement.server` is accepted (`a Compose app runs on one server; use placement.server`). Without it, the app runs on the agent's server. |
+| `hostnames` | Need Kedgr v3.2.0-rc.1 or later on the CLI and agent. Public routes with `hostname`, `service` and the service's container `port`. The published service must join the shared network and want at least one replica. |
+
+**Publishing a Compose service.** The Compose hostname keys need Kedgr v3.2.0-rc.1 or later on the CLI and agent; older binaries refuse the manifest. With managed ingress configured as in [step 7](#step-7-put-it-on-the-internet), add the shared network to the service itself in `dashboard.compose.yml`:
+
+```yaml
+services:
+  web:
+    image: nginx:alpine
+    networks: [env]
+
+networks:
+  env:
+    external: true
+    name: ${KEDGR_NETWORK}
+```
+
+Then declare the hostname in the existing manifest:
+
+```yaml
+apps:
+  dashboard:
+    kind: compose
+    file: dashboard.compose.yml
+    hostnames:
+      - hostname: dashboard.example.com
+        service: web
+        port: 80
+```
+
+Each entry needs a hostname, a Compose service and its container port, from 1 to 65535. This does not require publishing a host port. Hostnames must be unique across image roles and Compose apps.
+
+Before `up`, preflight checks the rendered configuration. The named service must exist, want at least one replica and join the shared network by its resolved name. Both `scale: 0` and `deploy.replicas: 0` are refused for a published service. A private service beside a sibling that joins the shared network is still private and is refused.
+
+A route targets the service's canonical container name, normally `<project>-<service>-<n>`, or its explicit `container_name`. Here `<project>` is the Compose project name: `<project>-<environment>-<app>` by default, or the app's `project_name` override. Kedgr selects the lowest-numbered running replica on the app's placed server and confirms that it joins the shared network. It does not use the bare `web` alias, which can resolve to containers in several projects. **One selected running replica serves the hostname. Compose scaling does not load-balance it.**
+
+A Compose deploy that runs `up` publishes after the project's five-second readiness hold. `deploy --adopt` publishes an unchanged running project after its checks, without `up` or the hold. If publication fails, the project and its new applied release stay, but the operation fails. Fix the cause and redeploy or run `ingress apply`. Before managed ingress is applied, the deploy instead succeeds with a warning and keeps the hostname declarations for the next `ingress apply`.
 
 Compose rules to remember:
 
@@ -1167,7 +1400,7 @@ Compose rules to remember:
   - Bind mounts, volume bind devices and `env_file` paths name paths on **that server**, not on the agent's server. Neither a bind mount nor a volume's bind `device` (such as `device: ./data` with `o: bind`) may point inside `/var/lib/kedgr-node/compose` on that server, which each deploy replaces.
   - `kedgr node` runs Compose there with `HOME` set to the project directory (and `/var/lib/kedgr-node/compose` for its version check), so only a system-wide Compose plugin works (for example under `/usr/libexec/docker/cli-plugins`), or a standalone Compose binary configured on the node.
   - When `docker compose up` fails on another server, the stored diagnostic is the fixed text `logs unavailable` (with `up`'s exit status when it exited non-zero), not Compose's output, because Compose there can read host files the agent never sees and cannot redact.
-  - If that server runs an older `kedgr node` (protocol 1), the deploy is refused before any change with `server <name> runs an older kedgr node that cannot run Compose; upgrade it with kedgr setup`.
+  - Protocol 2 nodes support Compose. Protocol 1 is outside the supported window and is refused with `server <name> runs a node this agent does not support`; upgrade the agent first, then nodes with `kedgr setup`.
 
 `examples/todo/deploy/postgres.yml`:
 
@@ -1344,9 +1577,9 @@ Secrets belong to one environment. `secret` commands need an `admin` token.
 
 #### Set the secrets the first deploy needs
 
-Setup runs this guide at a terminal when it has an admin token. Run `kedgr secret set -e prod` at a terminal to generate the declared secrets and enter each remaining value in turn. Enter skips a value; the command exits 1 while anything remains unmet. Add `--manifest-dir DIR` to choose the manifest.
+Setup runs this guide at a terminal when it has an admin token. Run `kedgr secret set -e prod` at a terminal to generate the declared secrets and enter each remaining value in turn. Enter skips a value. A completed traversal exits 1 if anything remains unmet; a held request stops the guide with exit 3. Add `--manifest-dir DIR` to choose the manifest.
 
-`kedgr secret set` takes the value in one of two ways. Typed at a terminal, Kedgr asks for the value without showing it, and for some secrets checks it first. Piped, the value is read from standard input: one trailing LF or CRLF is stripped, any other line break is refused, an empty value is refused with `no value entered`, and nothing else happens. Type the value yourself; pipe it in CI and scripts. [What Kedgr does at a terminal](#what-kedgr-does-at-a-terminal) lists each step.
+`kedgr secret set NAME` takes the value in one of two ways. Typed at a terminal, Kedgr asks for the value without showing it, and for some secrets checks it first. Piped, the value is read from standard input: one trailing LF or CRLF is stripped, any other line break is refused, and an empty value is refused with `no value entered`. Type the value yourself; pipe it in CI and scripts. A missing Cloudflare ingress token can first offer the choices below. [What Kedgr does at a terminal](#what-kedgr-does-at-a-terminal) describes the manual-input path.
 
 ```bash
 # The registry token: a GitHub token that can read packages. You can leave out --registry when running with the manifest that names the secret.
@@ -1363,6 +1596,41 @@ Two rules about `--registry`:
 - A secret listed in an app's `env.secret` **must not** have `--registry`. A secret is one or the other. To turn a registry password into a plain secret, remove it with `kedgr secret rm` first, then set it.
 
 Secrets are limited to 64 KiB. For a Compose app, a value cannot contain a line break.
+
+#### Cloudflare choices in the secrets guide
+
+Both `kedgr secret set -e <env>` and `kedgr secret set <ingress-secret> -e <env>` offer three choices for the secret named by `ingress.cloudflare.api_token_secret`:
+
+- **Sign in with Cloudflare** uses the same preview, consent, candidate checks, installation and agent approval as [managed Cloudflare connect](#managed-cloudflare-credentials). A usable [saved session](#signing-in-to-cloudflare) skips browser authorization.
+- **Enter an existing API token** keeps the existing token guidance, hidden prompt and Cloudflare checks.
+- **Configure later** leaves the secret missing. The nameless guide continues with other needs and exits 1 if traversal completes with unmet needs. A held request stops the guide with exit 3, even after an earlier Configure later choice. A named Configure later request exits 1 without storing a value.
+
+The choices require terminal input and output, a loaded manifest and an authenticated inventory proving that the ingress secret is missing. They do not appear in CI, with `--json` or `--dry-run`, with redirected output or nonterminal input. An inventory failure stops before prompting or provisioning. Existing credentials, explicit values, other names, registry flags or conflicts, and incompatible declared-secret decisions retain their existing flow. The guide preserves declared-secret generation and stops at a held request.
+
+For reference, the nameless command's help describes the choices:
+
+<!-- kedgr-output: help-secret-set.golden lines=19-29 -->
+```text
+Without NAME, secret set guides you through the manifest's missing secrets.
+For the missing ingress.cloudflare.api_token_secret, an interactive terminal
+offers Sign in with Cloudflare, Enter an existing API token, or Configure later.
+The same choices apply with NAME when it names that missing ingress secret.
+A manifest and verified agent inventory are required; registry flags, conflicts
+and incompatible declared-secret decisions keep their existing flow.
+Sign-in uses cloudflare connect's preview, consent and approval. A usable saved
+session skips the browser. Configure later leaves the secret missing.
+With NAME, Configure later exits 1 without storing a value. Without NAME, the
+guide continues and exits 1 if traversal completes with unmet needs.
+A held request stops the guide with exit 3, even after Configure later.
+```
+
+A managed credential cannot be overwritten with ordinary `secret set NAME`. Use `kedgr cloudflare rotate` to replace it while keeping it managed. To manage it by hand instead, remove its ingress dependencies, disconnect it with `kedgr cloudflare disconnect`, then set the secret. Disconnect refuses while ingress still depends on it. See the [managed-to-manual limitation](#managed-cloudflare-credentials) before changing it.
+
+#### Cloudflare credentials in unattended commands
+
+CI, `--json`, `--dry-run`, redirected output and nonterminal input suppress the Cloudflare choices and browser authorization. A named write with terminal stdin still has its existing hidden token prompt. For unattended named writes, pipe a one-line token from your secret source into `kedgr secret set <ingress-secret> -e <env>`. One trailing LF or CRLF is accepted; multiline input is refused. Piping bypasses the interactive guidance and provider check.
+
+Alternatively, use [kedgr cloudflare connect](#managed-cloudflare-credentials) with a saved login. Preview with `--dry-run`, review the plan, then supply `--confirm <project>/<env>` with the exact project and environment of the reviewed target. A script must not rely on the guide to start browser authorization. Setup leaves the manual next steps when its Cloudflare guide cannot run.
 
 #### Generate a random secret
 
@@ -1451,9 +1719,9 @@ Each `missing:` line identifies a secret the manifest needs that is absent or st
 
 #### What Kedgr does at a terminal
 
-With no name, `kedgr secret set -e prod` first generates declared secrets, then asks for each unmet secret with `Value of NAME (hidden, Enter skips):`. It checks registry passwords and Cloudflare tokens before storing them. A refused value is asked for again; an empty line prints `skipped NAME`. A held request stops the guide. If the agent redacted a required display field of a held secret store, the guide prints the approval ID and expiry with `plan details were redacted`; a held declared generation can still show a plan with masked values. A password stored for the wrong registry is replaced in one set; a registry password needed as a plain secret must first be removed.
+With no name, `kedgr secret set -e <env>` first generates declared secrets, then asks for each unmet secret with `Value of NAME (hidden, Enter skips):`, with the [Cloudflare choice](#cloudflare-choices-in-the-secrets-guide) for a missing ingress token. It checks registry passwords and manually entered Cloudflare tokens before storing them. A refused value is asked for again; an empty line prints `skipped NAME`. A held request stops the guide. If the agent redacted a required display field of a held secret store, the guide prints the approval ID and expiry with `plan details were redacted`; a held declared generation can still show a plan with masked values. A password stored for the wrong registry is replaced in one set; a registry password needed as a plain secret must first be removed.
 
-When given a name and standard input is a terminal, `kedgr secret set` does the steps below in this order. A piped value skips the guide, the prompt and the check. Without `--registry`, if the manifest names NAME as one registry's `password_secret` (and no app reads it as a plain secret), a pipe still checks whether NAME is already stored so the manifest's registry applies only on the first set; otherwise it makes one request, and a stored secret always keeps its stored registry.
+The steps below describe named manual input, including Enter an existing API token. They do not describe the nameless traversal, setup activation, Sign in with Cloudflare or Configure later. A piped value skips the guide, the prompt and the check. Without `--registry`, if the manifest names NAME as one registry's `password_secret` (and no app reads it as a plain secret), a pipe still checks whether NAME is already stored so the manifest's registry applies only on the first set; otherwise it makes one request, and a stored secret always keeps its stored registry.
 
 - **Agent.** First, Kedgr asks the agent which secrets it holds. If the agent cannot be reached (`agent connection failed at 192.168.50.5:7710: connection refused`) or refuses the agent token (for example `agent returned HTTP 401: unauthorized`), the command stops with exit code `1` before the prompt, so you never type a value for nothing.
 - **Replaces.** If NAME is already stored, Kedgr says so before the guide. For a registry password it prints `NAME is stored as the password for ghcr.io. The new value replaces it.` For any other secret it prints `NAME is already stored. The new value replaces it.` When `--registry` is omitted, a stored secret keeps its stored registry for the guide and the check; when NAME is not stored yet, Kedgr uses the manifest's registry instead.
@@ -1511,7 +1779,7 @@ Rotate a secret by running `kedgr secret set` again with the new value. At a ter
 
 Kedgr tells you first when a credential is refused or about to expire. `kedgr doctor` and a Telegram alert name the check, such as `registry:ghcr.io` or `cloudflare_token`, and the command that replaces the value. The checks and their messages are explained in [step 8](#step-8-keep-it-healthy). After you run `secret set` with a working value, `doctor` shows `accepted` at once, and the recovery alert follows within 10 minutes. The failures below are what happens when a check is missed.
 
-**A registry password.** If a tag deploy prints `error: deployment preflight failed`, run the `kedgr diagnostics` command it prints. The `deployment image resolution` check can show `error: check failed` for a missing tag too. Run `kedgr doctor`. If the `registry:ghcr.io` check's detail starts with `refused:`, replace the password with `kedgr secret set`. Kedgr keeps the stored registry, so you can omit `--registry`. If the service's tasks are rejected, the restart-loop check in `kedgr doctor` reports it.
+**A registry password.** If a tag deploy prints `error: image resolution failed: registry refused the credentials`, check the manifest's registry entry, repository spelling and pull permission first. This reason also covers an anonymous request, a valid credential without pull permission, or a Docker Hub repository you cannot see. If the password needs replacing, use `kedgr secret set`. Kedgr keeps the stored registry, so you can omit `--registry`. If the error instead says `image resolution failed: image tag not found`, push the missing image or correct the tag. For an admitted deployment, the `kedgr diagnostics` command it prints names `deployment image resolution` with `error: registry refused the credentials` or `error: image tag not found`. A protected tag lookup can fail before admission, with no operation or diagnostics command. Other resolution failures show `timeout` or `check failed`. If the service's tasks are rejected, the restart-loop check in `kedgr doctor` reports it.
 
 ```bash
 kedgr secret set GHCR_TOKEN -e prod
@@ -1680,11 +1948,14 @@ state: succeeded
 
 #### What a Compose deploy does
 
+The steps below describe a deploy that runs `up`. `deploy --adopt` checks an unchanged running project and publishes without `up` or the five-second hold.
+
 1. Takes the environment's deploy lock and checks the manifest.
-2. Works out which services would be recreated and which volumes created, and prints that plan.
+2. Renders the Compose configuration, checks each published service exists, wants at least one replica and joins the shared network, then works out which services would be recreated and which volumes created, and prints that plan.
 3. **Stops if a `stateful` app's service would be recreated** (because its configuration, image, networks or named volumes changed, or because a service whose volumes or namespace it shares through `volumes_from`, `network_mode`, `ipc` or `pid` is created, recreated or scaled), **removed or scaled down**, unless the command carries `--allow-recreate` (and an `admin` token), which lifts this for that one deploy. An existing service with references whose resolved configuration hash cannot be read (the extra `docker compose config --hash` run fails or answers anything but one SHA-256 digest per service) plans `recreate` too, in deploy previews and drift checks alike, so for a `stateful` app it counts as a planned recreate: the deploy stops unless it carries `--allow-recreate` with an `admin` token. A first deploy creates things, so it needs neither. Once a release with `stateful: true` is applied, a deploy that drops `stateful: true` or changes the app's kind is refused until an admin runs `kedgr stateful clear APP`, even after `remove` or `destroy`. While the app has an applied release, a deploy that moves it to another Compose project (`project_name`) is refused the same way. After `remove` or `destroy` the app has none, so it can return under another project name, with new, empty volumes beside the old ones.
 4. Writes the Compose file and the `.env` file, then runs `docker compose up -d --remove-orphans`. For a `stateful` app without `--allow-recreate`, it runs `docker compose up -d --no-recreate --remove-orphans=false` instead, then checks that every container is still there and matches the file. If not, the deploy fails and records no release.
-5. Waits for five seconds of ready observations, then confirms readiness with a fresh poll before recording the release and releasing the lock.
+5. Waits for five seconds of ready observations, then confirms readiness with a fresh poll.
+6. Keeps the release and publishes its hostnames to the selected running containers. A publication failure keeps the release, fails the operation and can be repaired by redeploying or running `ingress apply` after fixing the cause. Before ingress is applied, the deploy succeeds with a warning instead. Outside reachability checks follow successful publication when `deploy.verify` is enabled; they only warn. The operation then releases the lock.
 
 Compose creates a named volume once and never changes it afterwards. If you change an existing volume's `labels`, `driver` or `driver_opts` in the Compose file but keep its name, Compose would leave the volume as it is, so the deploy stops at step 2, before anything changes, whatever the token:
 
@@ -1764,7 +2035,7 @@ api
   ingress  + api.example.com
 ```
 
-Each line is one difference. What is compared is the image (digest and tag), each role's settings, the names of the variables and where each value comes from, the hooks, the migrations, the hostnames, and the app's jobs, backups and service probes. A first deploy says `new app`. A deploy that changes nothing says `no changes: the same release would be recorded`. A Compose app also lists the services the deploy would `create`, `recreate` or `remove`.
+Each line is one difference. What is compared is the image (digest and tag), each role's settings, the names of the variables and where each value comes from, the hooks, the migrations, the hostnames, and the app's jobs, backups and service probes. A first deploy says `new app`. A deploy that changes nothing says `no changes: the same release would be recorded`. A Compose app also lists the services the deploy would `create`, `recreate` or `remove`. Its hostname comparison maps `hostname: service:port`, so changing a service or its container port is an ingress change. Reordering the hostname entries alone changes nothing.
 
 **A secret value is never in it.** A plain variable shows by name, and its value only when it changes. A variable from a secret shows by its name and the name of its secret. A template variable shows by name and its template text, which holds secret names and no value. A change of the value stored under a secret name is not a difference of the manifest, so the diff does not show it.
 
@@ -1865,7 +2136,7 @@ api  succeeded
 
 - **Everything is prepared first.** The CLI captures checkout identity, freezes the manifest and Compose bytes, and refuses a switched checkout before any registry lookup. Only protected mutable tags are resolved, and they come next. An interactive protected selection, including `--dry-run`, fetches and checks every plan before admission. `--dry-run` stops there; a live batch then asks once for the whole batch, and the default answer is no. A missing Compose file or a bad version for the last app leaves the first apps undeployed.
 - **It stops at the first failure.** The command exits with that app's code, prints `deploy stopped at <app>; not run: <the apps after it>` and runs nothing more. With `--dry-run` it plans every app, goes on past a plan that fails, and exits `1` if any failed.
-- **Versions.** A plain `--version` is for a manifest with exactly one image app. With several, name each one: `--version api=sha256:...`, once for each app. A plain version together with `app=version`, an `app=` that names an unknown app or a Compose app, and a repeated app are refused with exit `2` before anything is sent.
+- **Versions.** Omitting `--version` keeps each image app's running version. An explicitly empty `--version ""` is refused with `--version requires a REF` and exit `2` before configuration, credentials or requests. A plain `--version REF` is for a manifest with exactly one image app. With several, name each one: `--version api=sha256:...`, once for each app. A plain version together with `app=version`, an `app=` that names an unknown app or a Compose app, and a repeated app are refused with exit `2` before anything is sent.
 - **An image app given no version keeps the one it runs now.** Kedgr deploys the digest of its last release, and the tag it was deployed with, and applies the new manifest, migrations and hooks as in any deploy. This is how a change to the manifest alone reaches every app. An app that was never deployed has no version to keep: the command refuses it with `image app api is not deployed yet: give --version api=REF` and exit `2`, before anything is deployed. A first deploy names a version for every image app. The command reads each version before it deploys anything. On a plain or digest-only batch it sends that reading along as a keep, so a digest that changed since it was read is refused with `app api changed since its version was read: it runs sha256:… now, not sha256:…; deploy it again`, and that app is not deployed. On an interactive protected batch that also names a tag, a kept image is pinned to the release id, digest and tag already read. A change of that release id, including only the tag while the digest stays the same, conflicts at that app's preview or admission. Earlier apps in the batch may already have run.
 - **Flags that need an app** (`--adopt`, `--replace-existing`, `--allow-recreate`, `--request-id`) are refused with exit `2`.
 - **`--json`** prints one document, `{"apps": [...]}`, with an entry for each app in order: its `app`, its `exit` code and its `result`, which is what `kedgr deploy <app> --json` prints. An app that did not run has `"state": "not_run"`.
@@ -1905,8 +2176,10 @@ Thirty seconds lets a web framework finish its requests. Docker alone would stop
 
 A role's health check runs inside its container, usually against `localhost`. It can pass while nothing else can reach the role: the app listens on `127.0.0.1` only, the `port` in the manifest is not the port the app listens on, or the public hostname does not lead to the app. So once the new version serves, the deploy makes two more checks. Both only warn. The new version is already running, so neither can fail the deploy or change its result.
 
-- **On the shared network.** For each role with a `port`, the overlay helper opens a TCP connection to `<service>:<port>`. If it answers, the deploy prints `role web: port 8080 answers on the network`. If not, it prints `role web: healthy, but port 8080 does not answer on the network; is the app listening on 127.0.0.1?`. If the helper cannot run (the agent is not a static Linux binary, or Docker does not answer), the line says the port could not be checked. A role scaled to zero is not checked.
-- **From outside.** For each hostname of a role that managed ingress published, the agent makes one HTTPS request to `https://<hostname>/`, with up to four tries about five seconds apart while DNS and the route settle. A status below 500 counts as an answer, and the deploy prints it: `role web: https://app.example.com answers with status 200 from outside`. If the last try got a 5xx status or nothing at all, it prints a warning that says so.
+- **On the shared network, for image apps.** For each role with a `port`, the overlay helper opens a TCP connection to `<service>:<port>`. If it answers, the deploy prints `role web: port 8080 answers on the network`. If not, it prints `role web: healthy, but port 8080 does not answer on the network; is the app listening on 127.0.0.1?`. If the helper cannot run (the agent is not a static Linux binary, or Docker does not answer), the line says the port could not be checked. A role scaled to zero is not checked.
+- **From outside.** For each image-role or Compose-service hostname that managed ingress published, the agent makes one HTTPS request to `https://<hostname>/`, with up to four tries about five seconds apart while DNS and the route settle. A status below 500 counts as an answer, and the deploy prints it: `role web: https://app.example.com answers with status 200 from outside`. If the last try got a 5xx status or nothing at all, it prints a warning that says so.
+
+A Compose deploy runs the outside check after publishing, grouped by Compose service. It has no additional per-role TCP check. For deploys that run `up`, Compose readiness uses the service's Docker health check when present and the five-second hold before publication. A running container without a health check can pass readiness while the declared port is not listening. `deploy --adopt` publishes after its checks, without `up` or the hold. A failed outside check only warns; a failed publication fails the operation while keeping the release.
 
 The lines are events of the operation. `kedgr deploy` and `kedgr rollback` print them as they arrive, `--json` carries them as `checks` in its one document, the terminal UI shows them, and the MCP `execute_resource_command` result lists them as `checks`. The overlay helper that the network check starts stays for five minutes after the last check, and longer while a service probe needs it.
 
@@ -1930,7 +2203,7 @@ A role that is not ready fails the deploy before the switch, and the previous ve
 
 The plan and the dry run list the check, such as `role web: readiness GET /healthz wants 200 within 30s`. Plans and events show the path, so it must not hold a secret. See [Manifest keys](#manifest-keys) for the release status of `readiness`.
 
-To turn the network and outside checks off for an app, set `deploy.verify: false`. It does not turn off `readiness`.
+To turn the network and outside checks off for an app, set `deploy.verify: false`. It does not turn off role `readiness`, the preflight checks of published Compose services or the readiness hold for Compose deploys that run `up`.
 
 #### Flags of `deploy`
 
@@ -1952,7 +2225,7 @@ To turn the network and outside checks off for an app, set `deploy.verify: false
 
 If a server already runs an app another tool deployed, Kedgr can take it over without recreating it. Name the Swarm service in the role (`service: <existing name>`), or for Compose set `project_name` to the name it already runs under. Then run `kedgr deploy <app> --adopt --dry-run`. Kedgr compares what runs with the manifest and prints the differences or a refusal before it changes anything. Adopt the least critical environment first.
 
-An image service whose existing named volume differs from the manifest's scoped Docker name is refused: `adoption would change volume <name>; align the manifest first`. For a mount `data:/data`, the scoped name is `<project>-<environment>_data`. Stop writes, back up the old volume with your existing backup tool, restore it into a new volume with the scoped name, and verify the data before deploying. To adopt the existing service, switch it to the scoped volume and confirm it is healthy first; alternatively, stop the old service and deploy a new one without the `service` override.
+An image service whose existing named volume differs from the manifest's scoped Docker name is refused: `adoption would change volume <name>; align the manifest first` (or `adoption would change a volume; align the manifest first` when the existing volume name is not a valid Docker identifier). For a mount `data:/data`, the scoped name is `<project>-<environment>_data`. Stop writes, back up the old volume with your existing backup tool, restore it into a new volume with the scoped name, and verify the data before deploying. To adopt the existing service, switch it to the scoped volume and confirm it is healthy first; alternatively, stop the old service and deploy a new one without the `service` override.
 
 For a Swarm service, the first deploy replaces the service's settings with the ones the manifest describes. A setting the service has and the manifest does not produce, such as a user, an entrypoint, a hostname, a working directory or a placement constraint, is dropped, and the plan says so on one line each:
 
@@ -1962,7 +2235,19 @@ role web: hostname "handmade" is not in the manifest; the first deploy drops it
 role web: env LEGACY_FLAG is not in the manifest; the first deploy drops it
 ```
 
-Read these lines before you deploy. To keep a setting, put it in the manifest (`user`, `entrypoint` and `placement` are role keys). Environment variables are listed by name, never by value. The same is true of every later deploy: a change made by hand to a running service, such as `docker service update --user`, does not survive the next deploy. A service with added capabilities, privileges, a host mount, a published port or another network is refused. Before the first deploy or restart labels an adopted Swarm service, its first `scale` replaces its replicas once to add Kedgr's labels; later scales keep running replicas.
+Read these lines before you deploy. To keep a setting, put it in the manifest (`user`, `entrypoint` and `placement` are role keys). Environment variables are listed by name, never by value. The same is true of every later deploy: a change made by hand to a running service, such as `docker service update --user`, does not survive the next deploy. Before the first deploy or restart labels an adopted Swarm service, its first `scale` replaces its replicas once to add Kedgr's labels; later scales keep running replicas.
+
+Both `--adopt --dry-run` and a failed `--adopt` operation print the reason when Kedgr refuses a Swarm service:
+
+- **No health check** (`adoption requires a health check: declare health on the role (adoption ignores image HEALTHCHECK)`): adoption inspects the live service spec and deliberately ignores any `HEALTHCHECK` baked into the image. Declare `health` on the role in the manifest (or add a health check to the service spec).
+- **Published ports** (`cannot adopt a service with published ports; remove its published ports before adopting`): remove published ports from the Swarm service before adopting, and expose the service through managed ingress instead.
+- **Host or non-volume mounts** (`cannot adopt a service with host or non-volume mounts; use named Docker volumes instead`): switch the service to named Docker volumes before adopting.
+- **Wrong or extra network** (`cannot adopt a service unless it is attached only to the environment overlay network`): attach the service only to the shared environment overlay network.
+- **Unsupported runtime, isolation or container settings** (`cannot adopt a service with an unsupported runtime or container isolation`, `cannot adopt a service with unsafe or unsupported container settings`): remove added capabilities, privileges, secrets, configs, custom DNS, hosts, sysctls or non-default isolation/runtime.
+- **Digest selector or running image** (`adoption selector must match the running digest`, `running image must be a pinned digest from the configured repository`, `roles run different image digests`): pass `--version sha256:<digest>` matching the running image's digest (even when Docker stored `<repo>:<tag>@sha256:<digest>`), and ensure every role runs the same pinned digest from the configured repository.
+- **Global service** (`cannot adopt a global service; adopt a replicated service`): adoption takes over replicated Swarm services only; adopt a replicated service or deploy the workload fresh with `every_server: true`.
+- **Scaled to zero** (`cannot adopt a service scaled to zero; scale it up before adopting`): scale the Swarm service up to at least one running, healthy replica before adopting.
+- **Unhealthy service** (`adoption service is not healthy`): confirm every replica is running and healthy before adopting.
 
 The spec's [adoption checklist](spec-v1.md#adopting-an-existing-deployment) lists the steps.
 
@@ -2088,6 +2373,8 @@ kedgr history api -e prod
 
 Each app keeps its newest `deploy.retain` release IDs (default 5) and its applied release if it falls outside that window. Deploys of the same digest count separately. Terminal operation journals have their own window of the same size. Only failures in that window appear in `history`. Operations without an app have an environment-wide window of 5. On an upgraded agent, a new operation completing for an app applies the limit to that app's existing history.
 
+When a failed operation has no more detailed public cause, its reason names the step, for example `deploy failed before the rollout: image inspection`. For older failed records without a stored reason, history shows the public error category, or `operation failed` if that category cannot be shown. It cannot recover the step for those older records. Text and `--json` show the same reason.
+
 To see what a release changed, compare it with another:
 
 ```bash
@@ -2127,6 +2414,28 @@ kedgr audit -e prod
 | `kedgr agent-info` | Environment, host, protected flag and version. |
 | `kedgr checks --cluster` | Stored host checks for the server that hosts the selected environment. |
 | `kedgr doctor` | Live diagnosis of the agent, server and selected environment. |
+
+To accept the server's current public TCP bindings, first review them with `kedgr doctor -e prod` and `kedgr checks --cluster -e prod`. Check your firewall and Docker publications yourself. Then run:
+
+```bash
+kedgr checks accept public_ports -e prod
+```
+
+<!-- kedgr-output: checks-accept.golden -->
+```text
+accepted public ports on server vps-12345:
+  2377 Swarm management on ::
+  6501 on 0.0.0.0
+  7946 Swarm gossip on ::
+```
+
+Run `kedgr doctor -e prod` again to verify the live result. Acceptance wakes the server monitor; `kedgr checks --cluster -e prod` shows its stored result after evaluation. Accepted bindings are included in the complete check detail with ` (accepted)` and do not warn. A delivered warning recovers through the ordinary monitor path when no unaccepted warning binding remains and both sources can be read.
+
+The command needs a person's `admin` token for the selected environment. Every agent token is refused, even on an unprotected environment, without an approval. Use `--project PROJECT` and `--config FILE` to select the same agent as `checks --cluster`; `--json` returns `server` and the full `accepted` array. The server is the control agent's own server. Acceptance applies to every environment that agent hosts, and another agent keeps its own set. It grants no access to server alert credentials.
+
+Each call takes a fresh reading and replaces the entire accepted set. Repeating it with unchanged bindings gives the same result. A complete empty reading clears it and prints `no public ports on server vps-12345; accepted set cleared` for the example server. If a source cannot be read, acceptance stays unchanged. There is no individual-port selection or dry run. An older agent without this endpoint is refused with `this agent does not support accepting public ports; upgrade it with kedgr setup`.
+
+Acceptance changes monitoring only. It never checks or changes UFW, proves outside reachability, or changes Docker's publications.
 
 ---
 
@@ -2338,12 +2647,14 @@ A new version can fail for reasons only its own output explains: a missing setti
 
 2. `history` shows the same reason next to the failed operation.
 
-3. `diagnostics` shows the evidence:
+3. `diagnostics` shows the reason and any evidence:
 
    ```bash
    kedgr diagnostics <operation id> -e prod
    kedgr diagnostics <operation id> -e prod --json
    ```
+
+   A failed operation without evidence still answers with its operation ID and reason and exits `0`; `--json` includes `"diagnostics": []`. This can happen when it failed before a container started, or its evidence expired. An unknown operation, or a successful operation without evidence, still answers HTTP 404 and the command exits `1`.
 
    For a failed `docker compose up`, look for `compose up` in the diagnostics to see the last lines of stderr with secrets redacted.
 
@@ -2519,7 +2830,8 @@ apps:
 | `tunnel` | The tunnel's name in Cloudflare. | `<project>-<environment>` |
 | `dns` | Whether Kedgr creates DNS records. | `true` |
 | `placement` | Where the connectors run: `server`, `labels`, or `every_server` (with optional `labels`). `every_server: true` runs one connector on each matching server and replaces `replicas`. | any server |
-| `hostnames` (on a role) | Public hostnames that route to that role's `port`. Only on image apps, and the role needs a `port`. | none |
+| `hostnames` (on an image role) | Public hostnames that route to that role's `port`. The role needs a `port`. | none |
+| `hostnames` (on a Compose app) | Need Kedgr v3.2.0-rc.1 or later on the CLI and agent. Entries with `hostname`, `service` and `port` route to a selected running container of that service. | none |
 
 **Placing the connector.** `ingress.cloudflare.placement` controls which servers run the connector: `server` pins it to one named server, `labels` matches servers carrying all of those node labels, and `every_server: true` (with optional `labels`, replacing `replicas` and refusing `server`) deploys the connector in Swarm global mode so one connector runs on each eligible matching server. `kedgr ps` shows the running and desired count across matching servers (for example `2/2 (one per server)`, Swarm's current desired count). Because Swarm cannot switch a service between global and replicated mode in place, switching `ingress.cloudflare.placement` between `every_server: true` and a fixed replica count replaces the connector (removes the old service, waits for its tasks to stop, and creates the new one), which briefly interrupts the tunnel; the plan and dry run report `connector replaced: switching between every_server and a fixed replica count restarts it, so the tunnel is briefly down`. While `every_server: true` is active, `kedgr scale ingress` is refused with `the connector runs on every matching server; change its placement instead`.
 
@@ -2532,22 +2844,162 @@ kedgr ingress apply -e prod
 kedgr ingress status -e prod
 ```
 
-When you set the token, Kedgr prints a link to Cloudflare's form for an account-owned token, with both permissions filled in and the name `kedgr-<project>-<env>`, and reminds you to limit the token to the zones that hold your hostnames. The form needs the Super Administrator role on the account; without that role, create a user token by hand with the same two permissions. Before it stores the token, Kedgr checks that Cloudflare accepts it, that it can read tunnels in the account and, when `dns` is on, that it sees the zone of each hostname. That check only reads, so `ingress apply --dry-run` is still the test of the edit rights. To replace the token later, see [rotating a secret](#rotating-a-secret).
+When you set the token, Kedgr prints a link to Cloudflare's form for an account-owned token, with both permissions filled in and the name `kedgr-<project>-<env>`, and reminds you to limit the token to the zones that hold your hostnames. The form needs the Super Administrator role on the account; without that role, create a user token by hand with the same two permissions. Before it stores the token, Kedgr checks that Cloudflare accepts it, that it can read tunnels in the account and, when `dns` is on, that it sees the zone of each hostname. That check and `ingress apply --dry-run` only read; missing edit rights can be refused on the first required write during execution. To replace the token later, see [rotating a secret](#rotating-a-secret).
 
-`ingress apply` creates or repairs the tunnel, deploys the connector, and brings every route and DNS record in line with the manifest. Run it once per environment, and again to change the connector's image, replicas or placement. It needs a `deploy` token. `ingress status` shows the tunnel's health as Cloudflare reports it, the connectors, and each hostname with its target and DNS record.
+`ingress apply` creates or repairs the tunnel, deploys the connector, and reconciles routes and DNS records for deployed apps with the manifest. An app without an applied release contributes no routes. Run it once per environment, and again to change the connector's image, replicas or placement. It needs a `deploy` token. `ingress status` shows the tunnel's health as Cloudflare reports it, the connectors, and each hostname with its target and DNS record.
 
-After that, **`kedgr deploy api` keeps the routes in step**: as the last step of a deploy, once the new version is healthy, it updates that app's routes and DNS records. A new hostname goes live only after the app can answer it. Before it changes anything, the deploy checks that the API token works, each hostname's zone is in the account, and no hostname is taken.
+After that, **a deploy keeps that app's routes in step**. Publication follows the image roles' rollout checks and any configured `readiness`, or the readiness hold for a Compose deploy that runs `up`. Compose `deploy --adopt` publishes after its checks, without `up` or the hold. Hostname reachability is checked afterwards when `deploy.verify` is on. Before changing the app, it checks that the API token works, each hostname's zone is in the account when DNS management is enabled, and no hostname is taken. Compose also checks the rendered service and shared-network attachment before `up`. If publication fails, the new version and its applied release stay, but the operation fails. Fix the cause and redeploy or run `ingress apply`.
 
-**Deploying before `ingress apply`.** You can deploy an app with `hostnames` before managed ingress is applied, for example before Cloudflare is set up or when a pipeline applies ingress in its own step. The deploy runs, records the release with its hostnames, publishes nothing, and prints `role web: hostnames not published: managed ingress is not applied; run ingress apply`. It exits 0, and `--dry-run` shows the same line under `notes`. For each app with an applied release, the next `ingress apply` publishes the hostnames in the manifest it receives. Until then the app is reachable only on the environment network.
+**Deploying before `ingress apply`.** You can deploy an app with `hostnames` before managed ingress is applied, for example before Cloudflare is set up or when a pipeline applies ingress in its own step. For image and Compose apps alike, the deploy runs, records the release with its hostnames, publishes nothing, and warns that publication is held until managed ingress is applied. It exits 0, and `--dry-run` shows the warning under `notes`. A Compose preview also lists each hostname, its service and its predicted container target. Compose hostname preflight still runs before `up`. For each app with an applied release, the next `ingress apply` publishes the hostnames in the manifest it receives. Until then Kedgr has not published those hostname declarations.
 
 #### What Kedgr creates
+
+Access protection needs a CLI and agent of v3.2.0-rc.2 or later. Older
+binaries refuse these keys. The following examples are complete manifests,
+separate from the examples above.
+
+<!-- access-example: image -->
+```yaml
+project: example
+ingress:
+  cloudflare:
+    account_id: account-id
+    api_token_secret: CF_API_TOKEN
+    image: cloudflare/cloudflared:2026.11.0
+    access:
+      login: [onetimepin]
+      session: 168h
+      policies:
+        family:
+          emails: [a@example.com, b@example.com]
+          email_domains: [example.org]
+apps:
+  app:
+    kind: image
+    image: registry.example.com/app
+    roles:
+      web:
+        port: 8080
+        hostnames: [app.example.com]
+        access: family
+```
+
+An image role's policy protects all its hostnames. Compose selects a policy
+per entry; this example deliberately leaves one hostname public:
+
+<!-- access-example: compose -->
+```yaml
+project: example
+ingress:
+  cloudflare:
+    account_id: account-id
+    api_token_secret: CF_API_TOKEN
+    image: cloudflare/cloudflared:2026.11.0
+    access:
+      login: [onetimepin]
+      policies:
+        family:
+          emails: [a@example.com]
+apps:
+  app:
+    kind: compose
+    file: app.compose.yml
+    hostnames:
+      - hostname: app.example.com
+        service: web
+        port: 80
+        access: family
+      - hostname: public.example.com
+        service: web
+        port: 80
+```
+
+The Compose file must declare `web` on the environment's shared network as
+described in Step 2. Omit `access` for public access. An empty reference,
+an unknown policy or an image role with protection but no hostnames is invalid.
+Each policy needs at least one email address or email domain. These lists
+form a union: an address matching either is allowed. Use bare addresses and
+domains, without display names, wildcards, URLs or an `@` domain prefix.
+Domains ignore case; mailbox local parts retain case. Duplicates are refused.
+
+`login` must be exactly `[onetimepin]`. Cloudflare's one-time PIN flow sends
+an email code. Enable Zero Trust and configure a team domain first. Kedgr
+reads that organization and finds or creates its OTP provider with empty
+configuration. It never changes the organization or deletes the provider.
+It creates a reusable allow policy on first use by a deployed protected
+hostname, then a `self_hosted` application per hostname, with only that OTP
+provider, automatic identity selection and the reusable policy attached.
+
+`session` defaults to `168h`, with `0s` through `720h` inclusive accepted.
+Use Go duration units, such as `1h30m`, not days. This sets each application's
+session, without a policy duration override. The global login session covers
+opening another protected app and can be shorter; Kedgr never changes it.
+`ingress status` reads session data only while a protected intent exists.
+Its top-level `access_session` and `global_session` describe the application
+and global sessions; `global_session_shorter` appears only when true.
+All three are empty and omitted from JSON with no protected intent.
+A route includes `access` and `access_session` only when it has a recorded
+Access application; public routes omit both.
+Text output notes when the global login is shorter. Unavailable Cloudflare
+data is reported as unavailable, not a guessed duration.
+
+The API token additionally needs *Access: Apps and Policies: Edit* and
+*Access: Organizations, Identity Providers, and Groups: Edit* on the account,
+even with `dns: false`. Interactive `kedgr secret set CF_API_TOKEN -e <env>`
+includes these permissions in its token-form link when Access is configured;
+managed credentials provision them automatically through incremental consent
+(see [Managed Cloudflare credentials](#managed-cloudflare-credentials)).
+CLI and agent preflight use GET requests to check readability. They cannot
+prove Edit rights. A 401/403 while creating the identity provider or creating
+or updating a policy or application stops Access preparation with a fixed
+permission refusal before any tunnel configuration PUT or DNS mutation.
+A refused cleanup delete during unprotection or removal leaves completed
+rule and DNS changes in place. The application or policy stays recorded,
+so the next run retries its deletion after the token is fixed.
+
+Within a publication, Kedgr prepares all required Access resources before
+writing tunnel configuration or DNS, including a mix of public and protected
+hostnames. Each protected rule carries `originRequest.access` with
+`required: true`, the team name and exactly the application's audience.
+Unrelated rule fields survive. A failed Access preparation leaves the prior
+routes and DNS intact; retry after fixing the cause. An unchanged Access
+configuration requires no Access writes.
+
+The publication boundary depends on the entry path:
+
+| Entry path | When publication runs |
+| --- | --- |
+| Normal image deploy | After the verified release barrier, rollout checks and configured readiness checks. |
+| Normal Compose deploy | After `up` and the readiness hold. Without a health check, this does not prove the service port answers. |
+| Image or Compose `deploy --adopt` | After adoption checks and bindings, without an ordinary rollout or Compose readiness hold. |
+| Deploy before ingress is applied | The release is recorded and a warning printed; no hostname is published. |
+| `ingress apply` | Reconciles deployed apps from the supplied manifest and current targets, without redeploying the apps just to change Access. Protection intent survives restart independently of the app release. |
+| `kedgr deploy` without an app | Deploys in dependency order, with each app's own publication boundary. There is no environment-wide atomic commit. |
+| Held approval | Holding and re-planning write nothing, including no protection intent. Approved execution follows its underlying path. |
+| Compose handoff start | Skips publication. Do not rely on handoff to reconcile Access. |
+| Rollback | Reconciles the selected release's routes with current live policy membership. It never updates an existing policy. A missing policy uses the current settings definition. The session comes from stored environment ingress, falling back to current settings, then `168h`. |
+
+Release field diffs show declared protection changes, such as a hostname
+becoming public or changing policy. Dry-run and approval previews show those
+changes plus takeover and re-login decisions from live planning.
+Ingress, remove and destroy plans carry `notes` and an `access_digest`, used
+to compare Access decisions. A held approval is refused
+when its Access decisions change.
+
+Removing an email, domain or live group include from a managed policy
+revokes tokens for every application using it, including apps outside the
+current deployment. Rebinding to a policy missing any previous include also
+revokes that application's tokens. Preview lists the hostnames whose users
+will log in again. Pure additions, reordering and unchanged membership cause
+no revocation. There is no manifest syntax for defining groups.
 
 | Item | How |
 | --- | --- |
 | Tunnel | Found by name, or created as a remotely managed tunnel. |
 | Connector | A Swarm service on the shared network, with the tunnel's token as a secret. It shows in `ps` as `ingress`, and `logs` and `restart` work on it. |
-| Routes | One rule per hostname in the tunnel's configuration. A hostname routes to `http://<project>-<environment>-<app>-<role>:<port>`, here `http://todo-prod-api-web:8080`. Swarm balances connections, not requests, across healthy replicas; a client that keeps its connection open, as the connector does, keeps reaching one replica. |
-| DNS | One proxied `CNAME` per hostname, pointing at the tunnel. |
+| Routes for image apps | One rule per hostname. The single-unit default target is `http://<project>-<environment>-<app>-<role>:<port>`. A single-unit role can keep an existing bound service name; multi-unit roles target the shared `http://<app>-<role>:<port>` alias instead. Swarm balances connections, not requests, across healthy replicas; a client that keeps its connection open, as the connector does, keeps reaching one replica. |
+| Routes for Compose apps | One rule per hostname, targeting `http://<compose-project>-<service>-<n>:<port>` for the lowest-numbered running replica, or `http://<container_name>:<port>`. One selected container serves the hostname; Compose scaling does not load-balance it. |
+| DNS | One proxied `CNAME` per hostname, pointing at the tunnel, unless `dns: false`. |
 
 The name `ingress` is reserved: you cannot name an app that.
 
@@ -2555,18 +3007,106 @@ The name `ingress` is reserved: you cannot name an app that.
 
 - **Kedgr only touches what it created.** It reads the tunnel's route document, changes its own rules, and writes it back with every other rule kept. It marks the DNS records it creates and never edits or deletes one without the mark.
 - **A conflict stops the run.** If a hostname is already routed elsewhere, or its DNS name is used by a record Kedgr did not create, the run stops and reports it. `--replace-existing` takes it over (it needs an `admin` token). A route or record that already matches is **adopted** with no change. Kedgr remembers the old comment on an adopted record and puts it back when the route goes away.
-- **Remove a hostname** from the manifest, and its route and DNS record are removed at the next `ingress apply` or deploy of that app.
+- **Remove a hostname** from the manifest, and its owned route and DNS record are removed at the next `ingress apply` or deploy of that app. Adopted rules stay and adopted records regain their prior comments.
+- **`remove` and `destroy` reconcile image and Compose routes.** They delete owned routes and DNS records before stopping the app, and release adopted ones. Unrelated manual rules and records stay. A matching manual rule or record is adopted only when its hostname is declared in the manifest; a conflicting one needs an explicit takeover.
 - **An app dropped from the manifest keeps its routes** while it is still deployed. The plan says `app <name> is deployed but not in the manifest; run kedgr remove <name>`, and `doctor` lists it as `orphan_apps`.
 - **Remove the `ingress` block** and Kedgr removes its routes and records and stops the connector. The tunnel stays; only `kedgr destroy --tunnel` deletes it (step 14).
 - Edit managed hostnames in the manifest, **not** in the dashboard. A dashboard edit to a managed route is overwritten at the next apply, and the dry run shows it first.
 
 #### Adopting a tunnel you already have
 
+For Access, an exactly matching unmarked application and reusable policy
+are adopted read-only. Later edits to an adopted policy conflict. A differing
+unmarked application stops publication unless an admin uses
+`--replace-existing`. Takeover updates the same application in place and
+records it as owned, so later removal deletes it. An application covering
+additional destinations cannot be taken over this way. Another environment's
+mark always blocks replacement; unmarked reusable policies are never edited
+or deleted.
+
+When a hostname remains but loses `access`, Kedgr updates its rule before
+deleting its owned Access application. A failed route update leaves the
+application intact. An adopted application survives; the preview explains
+whether it still protects the hostname. For a dropped hostname, `remove`,
+`destroy` or removal of managed ingress, owned route and DNS work precedes
+Access cleanup. Created and taken-over applications are deleted, followed
+by unused owned policies. Adopted objects and the shared OTP provider survive.
+Policies still used by retained or external applications survive, as do
+routes for deployed apps omitted from the manifest and other environments'
+resources. Failed cleanup remains recorded for retry even after routes are gone.
+
 Set `tunnel` to its name and run `kedgr ingress apply --dry-run`. Routes and records that already match the manifest are adopted as they are. Only a **remotely managed** tunnel (created in the dashboard and run with a token) can be adopted. A connector you started by hand keeps working beside Kedgr's. Remove it once `ingress status` shows Kedgr's connector as healthy, so traffic never drops.
 
 To avoid granting DNS edit, create one wildcard record by hand that points at the tunnel, set `dns: false`, and Kedgr manages routes only.
 
-Cloudflare's standard certificate covers one level of subdomain, such as `todo.example.com`. A name like `api.dev.example.com` needs an advanced certificate, which Kedgr does not order. Compose services cannot have `hostnames`; publish them with a rule you add in Cloudflare, which Kedgr keeps.
+For a zone using Cloudflare's full DNS setup, Universal SSL covers the zone apex and one level of subdomain, such as `dashboard.example.com`. A deeper name like `dashboard.dev.example.com` needs additional certificate coverage, such as an advanced certificate, which Kedgr does not order. The same certificate limits apply to image and Compose hostnames. Check [Cloudflare's hostname coverage rules](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/#hostname-coverage) for your zone's setup.
+
+#### Signing in to Cloudflare
+
+You can sign in to Cloudflare locally from the CLI to inspect accessible accounts and zones without a project checkout, manifest, `-e`, or agent configuration:
+
+```bash
+kedgr cloudflare login
+kedgr cloudflare status
+kedgr cloudflare accounts
+kedgr cloudflare zones --account-id <account id>
+kedgr cloudflare logout
+```
+
+Every `kedgr cloudflare` subcommand accepts `--json`.
+
+- **Permission profiles.** `kedgr cloudflare login` uses PKCE S256 with a local loopback callback (`http://127.0.0.1:18763/oauth/callback`) and no client secret. Use `--permissions` to choose the consent profile:
+  - `discovery`: account and zone read access (`account-settings.read`, `zone.read`, `offline_access`).
+  - `tunnel`: adds account API token provisioning and Cloudflare Tunnel (`account-api-tokens.write`, `argotunnel.write`).
+  - `dns` (default): adds DNS management (`dns.write`).
+  Standalone login never requests Access scopes, `zone-access.write`, billing, or Registrar permissions. When an environment uses Cloudflare Access, `kedgr cloudflare connect` and `kedgr cloudflare rotate` request Access scopes incrementally once at an interactive terminal (see [Managed Cloudflare credentials](#managed-cloudflare-credentials)).
+- **Browser and headless login.** At an interactive terminal, `login` opens the local sign-in link in your browser and falls back to printing the link if launch fails. Pass `--no-browser` to print the reusable local start link instead; `--no-browser` is required with `--json`, in CI, or without a terminal.
+- **Session storage.** Release builds (including release candidates) use Kedgr's public production OAuth client and store the session under `kedgr-cloudflare-prod-<client-id>` in the OS credential store (macOS Keychain, Windows Credential Manager, or Linux Secret Service). Development builds use the public development client and `kedgr-cloudflare-dev-<client-id>`. Both namespaces are separate from Kedgr agent tokens. `kedgr cloudflare accounts` and `kedgr cloudflare zones` need a saved Cloudflare session (no project checkout or agent configuration is required). `kedgr cloudflare status` stays `signed_in` (`Signed in`) while a refresh token is saved and notes that a lapsed access token renews on next use; it reports `expired` (`Expired`) only when a lapsed session has no refresh token. With `KEDGR_TOKEN_STORE=none`, `login` lasts only for that process in memory and saves nothing to disk, so a subsequent CLI command sees no saved session. Kedgr never falls back to a plaintext file and never overwrites an unreadable saved session.
+- **Logout and revocation.** `kedgr cloudflare logout` deletes the saved local session without contacting Cloudflare. `kedgr cloudflare logout --revoke` also asks Cloudflare to revoke the current refresh grant and reports local removal and provider revocation separately; local removal is still attempted if revocation fails. Neither removes environment API tokens stored on agents.
+- **Where OAuth credentials go.** The OAuth session (access and refresh tokens) is stored only on the operator's machine and is sent only to Cloudflare; the authorization code and PKCE verifier go only to Cloudflare's token endpoint; none of them is ever sent to a Kedgr agent or server, written to a manifest, printed, logged, or available to `kedgr mcp`.
+
+See [real-service verification](real-service-verification.md) for the owner's Cloudflare OAuth feasibility checks.
+
+#### Managed Cloudflare credentials
+
+Once signed in locally (`kedgr cloudflare login`), you can provision, inspect, rotate, and disconnect a dedicated, least-privilege Cloudflare account API token for each environment:
+
+```bash
+kedgr cloudflare connect --context shop/prod --dry-run
+kedgr cloudflare connect --context shop/prod
+kedgr cloudflare status --context shop/prod
+kedgr cloudflare rotate --context shop/prod
+kedgr cloudflare disconnect --context shop/prod
+```
+
+- **Connecting an environment (`cloudflare connect`).** `connect` reads the selected environment's effective manifest (via `--context PROJECT/ENV`, linked checkout, or `--manifest-dir`), verifies the agent target and admin token, resolves the account and exact DNS zones needed for published hostnames, and creates one per-environment account API token scoped only to `Cloudflare Tunnel Write` on the exact account plus `DNS Write` and `Zone Read` on the exact configured zone IDs when `dns: true`, and both account-wide Access Edit groups when Access is configured or outstanding (never wildcards, never `Account API Tokens Write`, and never `zone-access.write`). Run `--dry-run` first to preview the account, zone set, policy diff, and any manifest changes without creating tokens or modifying the agent; if `ingress.cloudflare.account_id` is omitted, Kedgr prints the exact manifest snippet and file to edit without writing it. When the manifest's required policy changes on an already managed environment (for example adding a zone, enabling `dns: true`, or adding/removing Access protection), `connect` previews the permission additions and removals, creates and verifies the replacement token in the same account, installs it in one agent request, and retires the previous token only after fresh agent checks succeed. Repeating `connect` when the managed credential already matches and passes checks is a no-op.
+- **Cloudflare Access with managed credentials.**
+  - **When Access permissions are added.** Kedgr derives the Access requirement from the effective manifest (an `ingress.cloudflare.access` block or any protected image or Compose hostname) or any outstanding protected state on the agent. Both account-wide groups (*Access: Apps and Policies Edit* and *Access: Organizations, Identity Providers, and Groups Edit*, using OAuth scopes `access.write` and `access-acct.write`, never `zone-access.write`) are added whether `dns` is `true` or `false`; with `dns: false`, no unnecessary zone grants are added.
+  - **One-time incremental consent and noninteractive runs.** Standalone `kedgr cloudflare login` stays on `discovery`, `tunnel`, or `dns`. Because Cloudflare's OAuth permission-group catalog only lists groups the current grant can confer, Kedgr checks required OAuth scopes before fetching the catalog and resolving a policy. When a saved session lacks `access.write` or `access-acct.write` on an Access-enabled environment, interactive `kedgr cloudflare connect --context <project>/<env>` (and the interactive `secret set` / `setup` Cloudflare offer when a saved session is already present) shows the planned Cloudflare permissions and missing sign-in scopes, asks `Authorize additional Cloudflare permissions? [y/N]` before opening the browser, then discovers the catalog and resolves the full policy before showing the resolved preview and asking the creation, migration, or update confirmation (`Create and install this credential? [y/N]`, `Migrate <secret> to a managed Cloudflare credential? [y/N]`, or `Update the managed credential? [y/N]`). Rotating an Access-enabled environment from a session lacking Access scopes checks the recorded policy's scopes first, asks `Authorize additional Cloudflare permissions? [y/N]` before opening the browser, then resolves the recorded policy from the renewed catalog and asks `Create replacement credential and retire <current-id> for <project>/<env>? [y/N]`. Once granted, later equivalent connections return `noop` without reauthorizing. `kedgr cloudflare connect --dry-run` is a browser-free preview that succeeds and reports an incomplete plan (`incomplete: true`, `missing_scopes`, `additional_consent`, and Kedgr's requested permission names, with exact groups resolved after authorization) without opening a browser (`rotate` has no `--dry-run`). Noninteractive mutating runs (`--json`, `CI=true`, redirected output, or nonterminal stdin) that would need additional authorization never open a browser and refuse with fixed guidance telling you to run `kedgr cloudflare connect --context <project>/<env>` or `kedgr cloudflare rotate --context <project>/<env>` at an interactive terminal; `--confirm <project>/<env>` supplies target confirmation only and does not suppress browser authorization on an interactive terminal.
+  - **Candidate Access read check.** Before installing or replacing an Access-capable managed credential, Kedgr runs read-only Access inventory checks alongside token verification, tunnel reads, and exact-zone reads. Distinct fixed refusals stop installation or migration without changing ingress when the candidate encounters a missing Zero Trust organization (HTTP 404), refused organization or identity-provider reads, refused application or policy reads, or an unavailable Cloudflare Access API (including invalid or missing team-domain organization data). Read checks cannot prove Edit rights; the first real Access write during publication remains authoritative.
+  - **Credential updates never publish routes.** `cloudflare connect` and `cloudflare rotate` update only the stored credential and never publish routes, create Access resources, or touch DNS. During Access preparation, any preview, `ingress apply`, or deploy whose managed credential lacks Access permissions or gets a 401/403 on an Access write keeps the safe refusal before any tunnel configuration `PUT` or DNS mutation (never falling back to an unprotected public route) and directs you to run `kedgr cloudflare connect --context <project>/<env>` to add the missing rights (`rotate` keeps the recorded policy unchanged). During unprotection or removal, Access cleanup runs after tunnel and DNS updates, so a refused Access application `DELETE` leaves those rule and DNS changes committed and keeps the application and policy recorded for retry.
+  - **Cleanup before permission reduction or disconnect.** Inside the agent transaction, permission reduction (replacing an Access-capable credential with a smaller policy) and `cloudflare disconnect` refuse while any protected prepublication intent, owned Access application, owned Access policy, or incomplete removal work remains, naming what is outstanding in fixed text (an empty public intent alone does not block). To reduce to a non-Access policy, remove both protected `access` references and the effective `ingress.cloudflare.access` block from the manifest and run `kedgr ingress apply` (or `remove` / `destroy`) to completion until `access_outstanding` is absent in `cloudflare status --context <project>/<env> --json` (outstanding cleanup independently retains both permissions until finished), then reduce the policy with `kedgr cloudflare connect` or disconnect once no live ingress dependencies remain. Cleanup, policy reduction, rotation, and disconnect never alter or delete unrelated external Access resources, read-only adopted Access objects, the shared one-time PIN provider, or unrelated DNS records (explicit admin `--replace-existing` takeover keeps the exception described under [Adopting a tunnel you already have](#adopting-a-tunnel-you-already-have)).
+- **Migrating from a manual token.** When an environment already has an applied manual Cloudflare token secret, `connect` presents the migration explicitly, preserves the existing secret name, installs the new managed token without reading the old secret value or touching the tunnel, connector, or DNS records, and leaves your external provider token untouched for you to retire when ready.
+- **Inspecting an environment (`cloudflare status --context`).** Environment status needs no local checkout. The agent reports `access_outstanding` (omitted when false) for outstanding persisted Access state and `current.access_permissions` (omitted when false) for the active credential's recorded capability. When an effective manifest is available (via a linked checkout for `--context`, or the manifest directory for `-e`), CLI status derives `access_required` from the manifest plus `access_outstanding` (printing `Access         required` in text when true, and emitting `"access_required": true|false` in `--json`); when no manifest is available, `access_required` is omitted. When you are signed in to Cloudflare with token-management scope, Kedgr compares the live provider token policy (including both account-wide Access Edit groups against Cloudflare's live permission catalog) against the agent's record; when logged out or missing scope, it reports live agent read checks separately from recorded write permissions and never labels unchecked write permissions as verified. For manual environments, `status` reports manual mode, applied account, and agent health without inventing a token name, expiry, or provider ID. If a destroyed environment has a retained tunnel record, `status` shows it as `Kept tunnel`.
+- **Rotating a managed credential (`cloudflare rotate`).** `rotate` needs no checkout and keeps the recorded policy unchanged, including Access permissions when recorded (use `kedgr cloudflare connect` to add or remove permissions or zones). If you rotate an Access-enabled environment from another machine whose session lacks Access scopes, interactive `rotate` asks `Authorize additional Cloudflare permissions? [y/N]` before opening the browser, resolves the recorded policy from the renewed catalog, and then prompts with its replacement confirmation; noninteractive `rotate` refuses with the interactive command to run. It reproduces the recorded policy in the same account, creates and verifies a replacement token, installs it in one agent request, re-reads authoritative agent checks on the replacement, deletes only the proven managed previous token, persists a non-secret deletion receipt locally, and submits `finish_retirement` to clear the previous record.
+- **Disconnecting an environment (`cloudflare disconnect`).** `disconnect` previews the active managed credential and its dependencies and refuses while applied ingress, managed routes, outstanding adopted DNS cleanup, outstanding Access state (protected intents, owned Access apps or policies, or incomplete removal work), active connector bindings or releases, a tunnel token secret, or pending environment approvals remain — leaving Cloudflare and the agent unchanged. A kept tunnel with no active ingress dependency does not block disconnection: Kedgr explains the kept tunnel's name, ID, and consequence, preserves the kept-tunnel record, detaches the managed credential from the agent, deletes only the proven managed provider token, and submits `finish_retirement`. Manual environments report that no managed credential is attached and leave the external secret and provider token untouched. Repeating a completed `disconnect` is harmless. `disconnect` never invokes ingress apply, destroy, DNS record deletion, tunnel deletion, or Access removal.
+- **Recovery (`--resume` and `--mark-retired`).** Every mutating command saves a private non-secret local attempt record before calling Cloudflare or the agent and never retries an ambiguous create `POST`. Run `--resume` with `connect`, `rotate`, or `disconnect` to reconcile an uncertain creation, an interrupted transfer, a failed deletion, or a held/rejected/lost acknowledgement without issuing another token `POST`. Orphan cleanup after an uncertain creation requires unique proven ownership (matching account, name, time window, policy, and OAuth client provenance) plus explicit recovery confirmation and never claims to recover a lost token value. If Cloudflare no longer lists a previous token ID during `rotate --resume` or `disconnect --resume`, Kedgr refuses to clear the record automatically and instructs you to confirm retirement in Cloudflare and run `--resume --mark-retired <previous-id>` with explicit confirmation naming `PROJECT/ENV`. `--mark-retired` requires an exact match to `Previous`, revalidates the account and confirmed absence, makes zero provider `DELETE` calls, and works from another machine without the initiating machine's local attempt record.
+- **Protected environments and approval counts.** On a protected environment using an AI agent token (`--agent`), first `connect` requires **1 approval** (`install`), `connect` replacing a managed credential for a policy change requires **2 approvals** (`install` and `finish_retirement`), `rotate` requires **2 approvals** (`install` and `finish_retirement`), and eligible `disconnect` requires **2 approvals** (`detach` and `finish_retirement`). Held approvals exit with code `3`, display non-secret decision details (action, expected revision, account, token metadata, policy diff, dependencies, expiry, and `mark_retired` attestation) in `kedgr approve` and `kedgr ui`, and never expose token values.
+- **Transport assumption, expiry trade-off, and offline independence.** Newly issued child tokens are delivered over the CLI's configured agent transport (HTTPS/TLS or a private loopback/VPN link) and are never placed in CLI arguments, environment variables, manifests, attempt files, or logs. Provisioned environment tokens default to no scheduled expiry so long-running ingress does not silently fail while no operator is signed in; when a managed token carries a finite expiry, `kedgr doctor` and the `cloudflare_token` monitor keep the existing 10-minute interval, 2-failure threshold, and 14-day expiry warning and recommend `kedgr cloudflare rotate --context PROJECT/ENV` (manual tokens keep `kedgr secret set` guidance). After `kedgr cloudflare logout`, the agent keeps deploying, reconciling ingress, and running health checks using only the stored child credential and tunnel token, with zero OAuth calls.
+- **Retained-tunnel completion path.** A managed credential restricted to the environment's zones cannot inspect unrelated zones to prove that no other DNS record points at a tunnel, so `kedgr destroy --tunnel` keeps it. After checking the live identity and that no other hosted environment uses it, Kedgr can rename a tunnel it recorded creating for this environment to `<working-name>-<first 8 hex of the tunnel ID>-kept-by-kedgr`. Adopted tunnels, older records without creation evidence, and tunnels used by another hosted environment keep their names. `--dry-run --tunnel` shows the proposed name without changing Cloudflare or state. A failed rename only warns and does not fail destroy; it keeps the original record for the next `kedgr destroy --tunnel` to retry. A successful rename updates the name shown by status and disconnect; repeating destroy does not append another suffix.
+  Plain `kedgr destroy` never renames the tunnel, so a later `kedgr ingress apply` reuses its working name and ID. After a successful rename, `ingress apply` creates a fresh tunnel under the working name if that name is free. The renamed tunnel stays in Cloudflare until deleted, but the new apply clears the environment's single kept-tunnel record.
+  To complete cleanup before disconnecting:
+  1. Review and delete the kept tunnel in Cloudflare when safe, using its renamed name when the rename succeeded.
+  2. While the environment credential is still available, run `kedgr destroy --tunnel` again so Kedgr observes the absent tunnel and clears the kept-tunnel record.
+  3. Run `kedgr cloudflare disconnect --context PROJECT/ENV` if desired.
+  If you already disconnected first, you can still delete the tunnel in Cloudflare; clearing Kedgr's retained bookkeeping later requires an appropriate credential so `kedgr destroy --tunnel` can observe Cloudflare's absent-tunnel response.
+- **Managed-to-manual limitation.** Kedgr blocks ordinary `secret set`, `secret delete`, `secret import`, and `secret generate` requests against a managed Cloudflare secret and prevents workload containers from reading it. There is no direct in-place managed-to-manual switch while ingress still depends on the managed credential. To switch back to a manual token, follow the deliberate sequence: remove or destroy managed ingress, run `kedgr cloudflare disconnect --context PROJECT/ENV`, set the manual token with `kedgr secret set`, and run `kedgr ingress apply`. Because ingress is taken down first, this sequence is not suitable for an uninterrupted migration.
+- **Entry paths covered and how they differ.** Managed credential retrieval and zone-restriction safeguards cover `ingress apply` (including `--dry-run` and approval replay), `ingress status`, the ingress hooks inside `deploy`, `remove`, and `destroy` (including `destroy --tunnel`), `doctor`, and the `cloudflare_token` monitor. Entry paths differ where their scope differs:
+  - `cloudflare connect` reads the manifest, handles policy additions and reductions, and checks required OAuth scopes before catalog discovery so interactive runs authorize missing Access scopes once before resolving the full policy and confirming token changes; `--dry-run` is a browser-free preview that succeeds and shows `incomplete`, `missing_scopes`, `additional_consent`, and Kedgr's requested permission names, while noninteractive mutating runs (`--json`, `CI=true`, or nonterminal I/O) that would need authorization never open a browser and refuse with fixed guidance (`--confirm` supplies target confirmation only and does not suppress browser authorization on an interactive terminal).
+  - `cloudflare rotate` needs no checkout, keeps the recorded policy unchanged (including Access when recorded), and authorizes missing Access scopes interactively before resolving the recorded policy from the catalog; use `connect` to change policy.
+  - `setup` and interactive `secret set` (nameless or naming the missing ingress secret) reuse `connect`'s preview, consent, candidate checks, and approval; CI, `--json`, `--dry-run`, and nonterminal I/O suppress them.
+  - `cloudflare status --context` and `cloudflare disconnect` need no checkout; `status` is read-only, and `disconnect` only detaches and retires once no live ingress or Access dependencies remain without invoking ingress apply, destroy, DNS/tunnel deletion, or Access removal.
+  - Publication entry paths (`ingress apply`, image deploy, Compose deploy, `deploy --adopt`, `rollback`, `remove`, `destroy`, and Compose handoff start) keep the boundaries listed under [What Kedgr creates](#what-kedgr-creates): pre-barrier Access permission refusals leave prior releases untouched, post-barrier 403 refusals on the first Access write keep the verified running release, sticky protection, settings, and protected intent without publishing an unprotected route or DNS record, and Compose handoff start skips publication and does not reconcile Access.
 
 ---
 
@@ -2616,11 +3156,11 @@ Exactly one of `http`, `tcp` and `service` per probe:
 | `timeout` | Longest one run may take. Shorter than `interval`. A `service` probe: 1s to 25s. | `5s` |
 | `failures` | Failed runs in a row before the state changes. At least 1. | `3` |
 
-The agent runs on the host, where Docker service names do not resolve. It runs `http` and `tcp` probes itself. A `service` probe runs in the **overlay helper**: one small container per environment, built by the agent from its own binary (no registry, no internet), attached to the shared network and published on `127.0.0.1` only. A Compose service must join the shared network to be probed. If the helper is not running, the probe's state is `unknown` with the reason, and `doctor` shows a `probe_helper` check.
+The agent runs on the host, where Docker service names do not resolve. It runs `http` and `tcp` probes itself. A `service` probe runs in the **overlay helper**: one small container per environment, built by the agent from its own binary (no registry, no internet), attached to the shared network and published on `127.0.0.1` only. For an `image` app, the probe reaches the role's Swarm service name; for a `compose` app, it reaches a running container of the service on the app's server by its container name (`<project>-<environment>-<app>-<service>-<n>` by default, or its `container_name`). If the agent cannot list the app's containers, the probe is `unknown`. A Compose service must join the shared network to be probed. If the helper is not running, the probe's state is `unknown` with the reason, and `doctor` shows a `probe_helper` check.
 
 #### Alerts
 
-Alerts go to Telegram, to an HTTP webhook, or to both. Both channels follow the same rules, and `reminder` and `deploys` are set once, for every channel.
+Alerts go to Telegram, to an HTTP webhook, or to both. Both channels follow the same rules, and `reminder` and `deploys` are set once, for every channel. Enabled vulnerability checks use these environment channels and the same reminder setting; per-server Trivy health uses the cluster channels. See [vulnerability findings and recovery](#vulnerabilities-in-running-images).
 
 ```yaml
 alerts:
@@ -2649,11 +3189,19 @@ kedgr secret set ALERT_WEBHOOK_URL -e prod
 kedgr alerts test -e prod
 ```
 
-`alerts test` sends a test message to each of the selected environment's configured channels and prints one line for each, `telegram: ok` or `webhook: failed: webhook returned HTTP 502`. It exits 1 when any channel failed. It needs a `deploy` token and has no dry run: it refuses `--dry-run`. An alert goes out when a check **changes state**. Its first symbol says which way: a red circle for critical, an orange one for warning, a green check for recovered, and a repeat arrow for a reminder. Hosted alerts name the project and environment immediately after the symbol. For example, a reminder reads `🔁 todo/prod still failing: probe:site: HTTP 503`, and a test reads `🧪 todo/prod test alert from kedgr`.
+`alerts test` sends a test message to each of the selected environment's configured channels and prints one line for each, `telegram: ok` or `webhook: failed: webhook returned HTTP 502`. It exits 1 when any channel failed. It needs a `deploy` token and has no dry run: it refuses `--dry-run`. An alert goes out when a check **changes state**, and a delivered public-port incident also alerts on new findings as described below. Its first symbol says which way: a red circle for critical, an orange one for warning, a green check for recovered, and a repeat arrow for a reminder. Hosted alerts name the project and environment immediately after the symbol. For example, a reminder reads `🔁 todo/prod still failing: probe:site: HTTP 503`, and a test reads `🧪 todo/prod test alert from kedgr`.
 
 If a check recovers before any configured channel receives its failure alert, the agent sends a recovery summary with the worst state and the start and end times, such as `✅ todo/prod probe:site was critical from 2026-11-16T10:00:01Z to 2026-11-16T10:00:31Z`. If more incidents end while the summary is waiting for delivery, it gives the number of incidents, their worst state, and the time from the first failure to the last recovery. The agent discards pending summaries when no alert channel is configured.
 
-Manifest alerts cover this environment's probes, apps and other environment checks. The agent evaluates host checks once and delivers host warnings and recoveries through the server-level destinations set by setup. Host alert text starts with the severity symbol and `server HOSTNAME`; a reminder starts `🔁 still failing: server HOSTNAME`. Without a server destination, the agent still records host checks and `doctor` reports that host problems alert nobody.
+Manifest alerts cover this environment's probes, apps and other environment checks. The agent evaluates host checks once and delivers host warnings and recoveries through the server-level destinations set by setup. Host alert text for this agent's own server starts with the severity symbol and `server HOSTNAME (PROJECT/ENV, ...)`, naming each hosted environment in sorted order; a reminder starts `🔁 still failing: server HOSTNAME (PROJECT/ENV, ...)`. A server that hosts no environment, and checks for another server, keep the bare `server HOSTNAME`. Without a server destination, the agent still records host checks and `doctor` reports that host problems alert nobody.
+
+Once a public-port warning has been delivered, a new unaccepted public binding other than the quiet ports 22, 80 and 443 sends one immediate alert through the same channels, even while the check stays warning and even with reminders disabled. It names only the new findings. One finding uses `🟠 new finding: SUBJECT CHECK: DETAIL`; several use `🟠 new findings: SUBJECT CHECK: DETAIL`. Critical findings use `🔴`. For example:
+
+```text
+🟠 new finding: server vps-12345 (<app>/<env>) public_ports: 32798 on 0.0.0.0 (published by container testcontainers-ryuk-01 from image testcontainers/ryuk)
+```
+
+Reminders keep their own cadence, set by `alerts.reminder`, or the server's setup alert file for host checks, with a default of `4h`. A finding alert does not move the next reminder deadline. Reminders still include the full stored detail. A binding that disappears from a complete reading and later returns alerts again. Delivered findings survive an agent restart; an incomplete reading, such as unavailable Docker, keeps them. Recovery clears them. When upgrading an older agent that was already warning and had delivered its incident, the first check counts each outstanding warning binding as a new unaccepted public binding other than the quiet ports 22, 80 and 443 and sends one `🟠 new finding: ...` or `🟠 new findings: ...` alert containing those findings. Kedgr starts with an empty delivered-finding set and does not reconstruct keys from old alert text or silently mark current ports delivered, because that could hide a port that really is new. After that alert is delivered, the normal finding rules apply. Changes to a port's display note or container publication annotation do not create a new finding. These finding alerts apply to `public_ports`; vulnerability alerts keep their own rules below.
 
 ##### The webhook
 
@@ -2731,6 +3279,26 @@ kedgr diagnostics 4f2c0a8e19b64d37a1c5e90b7d3f6a21 -e prod --project todo
 
 #### Built-in conditions
 
+The built-in `ingress_access` check is critical in `doctor` and raises a
+monitor alert when an intended protected hostname lacks its matching Access
+application, required policy attachment or connector guard. API or state
+unavailability produces unknown where protection cannot be established.
+While the monitor still holds an unresolved critical `ingress_access`
+finding, `doctor` keeps the check critical when it cannot read Cloudflare or
+an operation is running, names the current reason and the last confirmed
+failure, and exits 1. A running operation makes this check unknown; a manual
+`kedgr lock acquire` does not suspend it.
+
+If public-to-protected publication fails, the new release remains deployed
+and the old public route may remain. Treat the critical result immediately:
+fix the reported cause, then redeploy or run `kedgr ingress apply -e <env>`.
+The intended protection persists across agent restart. Reconciliation repairs
+a missing application and updates the guard to its new audience. Successful
+unprotection through `ingress apply` clears the expectation across restart.
+Outside reachability checks recognize a redirect to the expected HTTPS
+Cloudflare Access team domain as protected, without following it or printing
+its query. This is not proof that the connector validates tokens.
+
 They always run:
 
 - **Disk** and **Docker disk**: bytes warn from 80 percent used and become critical from 90 percent; inodes warn from 95 percent used and become critical when none remain free. The check reports the more severe result, using bytes when both have the same severity. A mount reporting zero total inodes is judged by bytes alone. They cover `/`, the mount that holds Docker's data, and every mount of at least 1 GiB. The agent's own server keeps `disk:<mount>`; remote servers in a cluster get `disk:<server>:<mount>`. View these server checks with `kedgr checks --cluster -e prod`; their alerts go to the server channels configured by `kedgr setup --cluster-alerts`, not the environment channels.
@@ -2765,7 +3333,7 @@ Telegram sends these alerts for them, and a recovery alert once the registry pas
 ✅ todo/prod registry:ghcr.io recovered
 ```
 
-`ingress_tunnel` in `doctor` says `unavailable`, and `ingress status` shows Cloudflare as `unavailable`, both when Cloudflare refuses the token and when Cloudflare cannot be reached. `cloudflare_token` tells the two apart: `refused: ...` means replace the token, and `could not be asked: ...` means Cloudflare could not be reached.
+`ingress_tunnel` in `doctor` says `unavailable`, and `ingress status` shows Cloudflare as `unavailable`, both when Cloudflare refuses the token and when Cloudflare cannot be reached. `cloudflare_token` tells the two apart: `refused: ...` means replace the token, and `could not be asked: ...` means Cloudflare could not be reached. For an environment using a managed Cloudflare credential, `doctor` and `cloudflare_token` alerts recommend `kedgr cloudflare rotate --context PROJECT/ENV` instead of `kedgr secret set`.
 
 A token with an expiry has a check too, named `token:<name>` (`kedgr checks` lists it). It warns 14 days before the token expires, and keeps warning after it has expired, until you revoke it:
 
@@ -2774,6 +3342,22 @@ A token with an expiry has a check too, named `token:<name>` (`kedgr checks` lis
 ```
 
 Make the new token, give it to CI, then `kedgr token revoke` the old one.
+
+#### Vulnerabilities in running images
+
+When scans are enabled, `kedgr checks -e prod` includes `vulnerabilities:<app>/<role>` for image apps and `vulnerabilities:<app>/<service>` for Compose apps. The TUI shows the selected managed app's findings in the Checks section of app details. Text and `--json` checks use the existing checks API. Findings stay within their owning project and environment.
+
+Any critical finding makes the check critical, even without a fix. A high finding warns only when a fixed version is available. Critical takes precedence. A complete successful assessment with neither is OK. Details include actionable counts and a bounded sample of advisory IDs, packages, fixed versions and affected servers. Within a workload, Kedgr counts a finding once when its advisory, package, installed version and fixed version match, even across different image IDs. The finding lists all affected servers. On a server with running managed images, the database is refreshed at each daily run, so a new advisory can alert on an unchanged running image. A server with no running managed images publishes an empty success without starting Trivy.
+
+Before assessment, a workload is unknown with incomplete coverage. Inventory, database, priority, timeout, invalid-report and storage failures retain previous findings, including across agent restarts. Healthy servers still contribute new findings when another server is unreachable. Partial results cannot clear or lower an existing failing incident. Collection runs every minute and after a local scan finishes. A single failed collection makes that collection incomplete; a valid return of the same current report and fresh inventory can restore coverage without another scan. If a server misses its slot while unreachable, or returns after a collection failure with a different report or identity, a newer successful scan is required. The missed-slot boundary uses collection time, without clock-skew allowance, and the slot and next run of the last valid report observed, including a running scan. An expected report becomes overdue after its next slot plus the one-hour run budget.
+
+Every collection compares reports with fresh running image IDs. If a deploy replaces an assessed image, the replacement awaits its own assessment. Old findings are not shown as findings on the replacement; an unresolved incident identifies the previous image and pending replacement instead. A rescan in progress can keep using a still-current successful assessment. A revised scanner schedule updates the displayed next run without changing the previous scan or its findings. On enabled startup, an overdue saved schedule waits for the first bounded refresh before it can raise a new alert. Existing findings and failures remain visible, and an unsuccessful refresh ends that wait.
+
+Only the agent sends alerts, through the existing environment Telegram and webhook settings. Transitions and configured reminders work as for other checks. Same-severity changes update details and appear in reminders without creating another transition alert. Recovery requires a complete successful assessment of the current images; a clean result from only one server cannot recover an incident during incomplete cluster coverage. Disabling retires checks without a recovery.
+
+During an image/Compose migration, assessments with the same workload check name share one check. It keeps the highest established severity and separates each kind's findings and retained incident in its details. Recovery requires both kinds to be complete and clean, or the old kind to be retired.
+
+Scanner health is separate from findings. `kedgr checks --cluster -e prod` includes `trivy:<server>` for the agent and each registered node, with last success and next run. It starts unknown and pending, shows scan activity, warns for failed, overdue or unavailable coverage, and is OK when coverage is complete. A healthy scanner can still find critical vulnerabilities. Scanner-health alerts use server channels configured by `--cluster-alerts`; workload findings use environment channels. Cluster details contain coverage information rather than workload findings. A newly registered node stays unknown and pending through unanswered requests until its first valid scanner reply, without a Trivy warning or recovery. A valid pending reply supplies its schedule and ends this grace period. Invalid or refused replies warn immediately, and a previously reporting node warns when disconnected. The separate server connectivity check remains active.
 
 #### How fast an alert arrives
 
@@ -2819,6 +3403,8 @@ NAME             STATE  SINCE                 DETAIL
 api-health       ok     2026-11-16T10:21:50Z  ...
 backup:main-db   ok     2026-11-16T10:30:00Z  last success 3h ago, 38 MiB
 ```
+
+With scanning enabled, use `kedgr checks --cluster -e prod` for per-server Trivy coverage and `kedgr checks -e prod --json` for workload findings in JSON.
 
 `doctor` (step 1) shows the same state for the agent itself.
 
@@ -3306,7 +3892,7 @@ The `--agent` flag marks it as an agent token. It works at once, as for any toke
 
 - `--scope read` lets the AI agent only look. This is the safe default.
 - `--scope deploy` lets it ask for deploys, rollbacks, restarts, backups and so on.
-- The mark does not change what the scope allows. What changes is that **on a protected environment its changes are held.** On an unprotected environment, an agent token is served like any other token of its scope.
+- The mark does not change what the scope allows, except for commands reserved for people. **On a protected environment its changes are held.** On an unprotected environment, an agent token is served like any other token of its scope, subject to those human-only restrictions.
 - An agent token can **never approve or reject**, whatever its scope.
 
 #### What is held, and what is not
@@ -3317,7 +3903,9 @@ Held: `deploy`, `apply`, `rollback`, `restart`, `scale`, `exec`, `run`, `prune`,
 
 `key rotate` is not held: an agent token is refused with `an agent token cannot rotate the state key`, whatever its scope, on every environment.
 
-Not held: reads; `--dry-run` (it changes nothing, so an agent gets the plan at once); and every request on an unprotected environment. A request the token has no right to make is refused at once, not held.
+`checks accept public_ports` is also never held. Every agent token is refused with `an agent token cannot accept public ports`, on protected and unprotected environments alike. A person's `admin` token is required; `checks` and `checks --cluster` remain reads.
+
+Not held: reads; `--dry-run` (it changes nothing, so an agent gets the plan at once); and permitted requests on an unprotected environment. A request the token has no right to make is refused at once, not held.
 
 What an agent token's CLI sees:
 
@@ -3479,7 +4067,11 @@ Without `-e`, `kedgr ui` opens the only eligible configured context or offers a 
 
 The picker groups configured contexts by their `host` label, or by their agent URL including its path prefix. Each row shows managed app health and the latest operation named in its audit history, including the outcome. An empty audit history shows `no operations`. A failed apps read shows `health unknown`, and an unavailable operation shows `last operation unavailable`. A context that cannot be checked shows `no token`, `invalid context`, `unreachable`, `HTTP <status>`, or `invalid agent response`.
 
+The picker shows the highlighted context's linked directory or `unlinked`. An unavailable links file leaves contexts selectable. Press `c` on a dashboard to return to the picker in the same UI invocation, including after startup with `-e`. It shows all configured contexts in the selected configuration. Selecting again opens a fresh dashboard with that context's own credentials. The previous dashboard's streams and state are closed.
+
 The picker checks up to four configured contexts at once, using each context's own URL and token. Names shown only in notices get no status reads. Outstanding reads are cancelled when the picker closes. Press `/` to filter by host or context name, and Esc to apply the filter. The filter stays applied as status updates arrive and the terminal resizes.
+
+With daily scans enabled, managed app details include a wrapped Checks section for the selected app's roles or Compose services. A failed checks read shows an unavailable indication and preserves previous findings. See [vulnerability checks](#vulnerabilities-in-running-images).
 
 The header shows the environment, a badge when it is protected, and the host. Four tabs:
 
@@ -3501,6 +4093,7 @@ The status line shows the connection (`agent unreachable — retrying in 4s` whe
 | `f` | Follow logs on or off |
 | `p` | In the logs, show one replica's lines, then the next, then all |
 | `l` | Logs of the selected app |
+| `c` | Return from the dashboard to the context picker |
 | `R` | Restart the selected managed app (a role picker first when an image app has several roles) |
 | `b` | Roll back the selected managed app (a picker of the earlier successful releases first) |
 | `a`, `x` | Approve, reject the selected pending request on the Approvals tab |
@@ -3608,10 +4201,12 @@ kedgr destroy --project todo -e prod --confirm todo/prod --allow-recreate
 | `--confirm <project/environment>` | Required. Must equal the hosted environment. |
 | `--volumes` | Apply the [volume removal rules](#remove-one-app) to every app in the environment. |
 | `--allow-recreate` | Required if a `stateful` app is among them. |
-| `--tunnel` | Also delete the Cloudflare tunnel, but only when nothing else uses it (no hostname rules, no DNS record pointing at it, no active connection). The result names each reason it was kept. |
+| `--tunnel` | Also delete the Cloudflare tunnel when Kedgr can establish that nothing else uses it. A managed credential restricted to the environment's zones keeps the tunnel and renames it only when Kedgr recorded creating it for this environment and no peer uses it. The result names each reason it was kept. |
 | `--dry-run` | Print the whole plan. Change nothing. |
 
 **What it keeps:** every secret (including the Cloudflare token), the state database and history, the shared network, Docker objects Kedgr did not create, routes and records that are not Kedgr's, and volumes by default. It does not remove the agent or Docker: stop and remove those yourself.
+
+For tunnel renaming and cleanup, see the [retained-tunnel completion path under Managed Cloudflare credentials](#managed-cloudflare-credentials).
 
 ---
 
@@ -3815,7 +4410,7 @@ It moves an environment whose cluster has one server. In a cluster of several se
 
 **The fence is the retire.** A failure before it starts the apps on the old server again from its local images, removes the volumes the new server imported, and leaves the CLI configuration pointing at the old server: the output says `the move stopped; the environment runs on the old server again`. The new server keeps its stopped copy, which is the moved state, the environment's key and its running agent, so the next `kedgr migrate` can retry; the output then also says `the new server keeps this move's stopped copy and the environment's key for a retry; kedgr migrate --cleanup with the new server's --host or --server removes it`. If you will not retry against that server, run `kedgr migrate --cleanup` with its `--host` or `--server`; it first checks with the old server that the move was given up. After the retire the move only goes forward: run `kedgr migrate` again with the same flags to finish it. It picks up where it stopped. Never deploy to finish a move.
 
-**`--dry-run`** shows where a move stands and what the next run would do, and changes nothing on either server. Before it stops the apps, a new move checks that the new server holds no volume with the name of one it would copy, other than a volume an earlier attempt of this move imported there and that the move discards first. If it does, the dry run and the move both stop at `decide` and print `volume <name> exists on the new server and was not created by this move: remove it by hand if it holds nothing you need` for each one, and nothing is stopped. A new server without Docker holds no volumes, so the check passes. If Docker is installed but not running, or the new server's `kedgr` is older than this release, the dry run says it could not check, and the move checks once it has prepared the server. **`--abort`** starts the old server's apps again before the retire, and removes the volumes the new server imported, if it can reach it; the stopped copy stays there until `--cleanup` removes it. After the retire there is nothing to abort.
+**`--dry-run`** shows where a move stands and what the next run would do, and changes nothing on either server. Before it stops the apps, a new move checks that no app's applied release pins `placement.server` to a server other than the name the new server's agent will have (the existing `/etc/kedgr/agent.json` `server` when set, else the manifest server key selected by `--server` or a matching `--host`, else the new server's host name, matched by exact name). If any app does, the dry run and the move both stop at `decide` and print `app <name>: its placement names server <pinned>, but the new server's agent is named <target>: deploy the app without placement.server before the move` (or `servers <list>` when roles of one app name several; for the managed `ingress` connector, `app ingress: its placement names server <pinned>, but the new server's agent is named <target>: remove ingress.cloudflare.placement.server and run kedgr ingress apply before the move`) for each one, and nothing is stopped; deploy each named app without `placement.server` (or remove `ingress.cloudflare.placement.server` and run `kedgr ingress apply`) before moving. It also checks every role (and the managed `ingress` connector) placed by `placement.labels` or `placement.every_server` with `labels` against the new server's Swarm node labels plus `kedgr.server=<target>` (key exact, value without case; on a dry run where Docker is not installed or Swarm is not active yet, the node has no other labels). If any required label is missing or has another value, the dry run and the move both stop at `decide` and print `app <name> role <role>: its placement needs labels <k=v, ...>, which the new server's node lacks: label the new server's node with docker node update --label-add, or deploy the role without placement.labels, before the move` (or for the managed `ingress` connector, `app ingress: its placement needs labels <k=v, ...>, which the new server's node lacks: label the new server's node with docker node update --label-add, or remove ingress.cloudflare.placement.labels and run kedgr ingress apply, before the move`) for each one, and nothing is stopped; add the labels to the new server's Swarm node with `docker node update --label-add`, or deploy the role without `placement.labels` (or remove `ingress.cloudflare.placement.labels` and run `kedgr ingress apply`), before moving. If Docker is installed on the new server but not running, the dry run does not refuse on labels and prints `Docker does not run on the new server, so its node labels could not be checked; the move checks them before it stops the apps`, while the move checks them once it has prepared the server. If the old server's agent is older than this release and does not report placement pins or labels, the move is not refused and the dry run prints `the agent on the old server cannot report placement pins or labels, so they could not be checked`. It also checks that the new server holds no volume with the name of one it would copy, other than a volume an earlier attempt of this move imported there and that the move discards first. If it does, the dry run and the move both stop at `decide` and print `volume <name> exists on the new server and was not created by this move: remove it by hand if it holds nothing you need` for each one, and nothing is stopped. A new server without Docker holds no volumes, so the check passes. If Docker is installed but not running, or the new server's `kedgr` is older than this release, the dry run says it could not check, and the move checks once it has prepared the server. **`--abort`** starts the old server's apps again before the retire, and removes the volumes the new server imported, if it can reach it; the stopped copy stays there until `--cleanup` removes it. After the retire there is nothing to abort.
 
 **Until the move finishes**, the new server refuses deploys, rollbacks, restarts, scaling, removal, adoption and secret changes with `this environment is arriving from another server; finish it with kedgr migrate`. `exec`, `run`, jobs, backups and key rotation wait as well, so scheduled jobs and backups on the new server fail until the move finishes. The old server refuses changes once it has handed over (`the environment moved to another server`). If an app cannot start on the new server after the retire, fix the cause outside the environment (host resources, a port held by something else, DNS) and run `kedgr migrate` again.
 
@@ -3853,13 +4448,9 @@ Run the same command against the new server to remove the stopped copy a move le
 
 ### Add a second server
 
-> Multi-server cluster setup (`servers.<name>.agent`, `manager`, `labels`, `placement`, and `kedgr server drain|activate|remove`) requires a release newer than v2.2.0 (or a development build from `main`).
-
 One Kedgr agent can manage a Docker Swarm cluster of several Linux servers. One server runs the control agent and is a Swarm manager (`agent: true`). Every other server runs `kedgr node`, a small service that gives the agent access only to Kedgr's own containers, volumes and Compose projects on that server.
 
 #### Declare the cluster in the manifest
-
-> `servers.<name>.kedgr_address` requires a release newer than the current one (or a development build from `main`).
 
 List every server under `servers` in the environment overlay (for example `kedgr.prod.yml`). As soon as `servers` has two or more entries, they form one cluster:
 
@@ -3904,6 +4495,14 @@ Open these ports and allow ESP on the servers' **private addresses only** (never
 | `4789` | UDP | Between all cluster servers | Docker Swarm overlay network (VXLAN) |
 | No port | ESP (IP protocol 50) | Between all cluster servers | Encrypted overlay traffic |
 | `7711` | TCP | From the agent's server to each other server only | `kedgr node` API, on whichever address the node API uses (`kedgr_address` when set, else `address`) |
+
+For an existing manager whose TCP 2377 socket listens on `0.0.0.0` or `::`, setup keeps its Swarm and reports this exact OK detail:
+
+```text
+manager. Swarm was created without a listen address, so ports 2377 and 7946 listen on every address. Block them with a firewall or re-create the Swarm with --listen-addr.
+```
+
+Port 2377 handles cluster management; port 7946 handles node discovery and gossip. Restrict outside access while keeping the required cluster peers in the table able to communicate. Setup never leaves, re-creates or repairs an existing Swarm automatically. A manager bound to a specific address keeps the detail `manager`.
 
 Keep `7710/tcp` open on whichever address the agent API uses on the agent's server (`kedgr_address` when set, else `address`) for your CLI and CI, as on a single server.
 
@@ -3953,7 +4552,7 @@ Setup runs the `agent: true` server first, then each remaining server in name or
 - `network` proves that a TCP connection crosses the shared overlay network between this server and the agent's server (retried for up to 30 seconds before failing with the required ports, or both Docker builds when a member's build differs) and removes its check containers afterwards. It runs right after `swarm` and before `label`, so a failed check stops this run before it applies labels. On a drained or paused server, Docker cannot attach a standalone container to the overlay, so the step skips the check, says how to activate the server before running setup again, and lets setup continue.
 - `label` applies `kedgr.server=<name>` and `servers.<name>.labels` on the manager.
 - `rotate` confirms the join token rotation from `swarm` and finishes any pending rotation left by an earlier run.
-- `node` registers the server with the agent, installs `/etc/kedgr/node.json` and `kedgr-node.service`, starts `kedgr-node` on port `7711`, and waits for the agent to see it. Before stopping or rolling back an unconfirmed node, setup checks whether `kedgr-node` is active and whether the installed binary can reach its own listen address. If both checks pass but the agent's server cannot reach it, the step reports `kedgr-node runs and listens on <wantAddr>, but <agent server> cannot reach it: allow <port>/tcp from <agent server> to <address>`. If the agent's server reaches it and the last listing succeeded but showed this server as neither `current` nor `behind` (or absent), the step reports `kedgr-node runs and <agent server> reaches <wantAddr>, but the agent does not list this server as current`. Setup appends `; kedgr-node was stopped` after a successful first-install stop or `; the previous kedgr node was put back` after a successful upgrade rollback. An unconfirmed recovery appends `; stopping it could not be confirmed` or `; restoring and restarting the previous one could not be confirmed`. The no-change path leaves the node running and adds no recovery suffix. An exit 1 from the remote reach check confirms unreachability only with its exact `reach: not reachable` diagnostic on stderr and no other output; a sudo refusal or other inconclusive result keeps the existing failure text. Setup cancelled before diagnosis also keeps the existing text; cancellation during diagnosis does not cancel its bounded probes or recovery.
+- `node` registers the server with the agent, installs `/etc/kedgr/node.json` and `kedgr-node.service`, starts `kedgr-node` on port `7711`, and waits for the agent to see it. If an upgraded binary fails to come up, setup restores the exact previous node configuration before restoring the executable and restarting. An upgrade that would overwrite an existing empty or incompletely read configuration refuses before activation, registration or configuration writes, in both live and dry-run modes. An empty file reports `cannot upgrade kedgr-node without a complete, nonempty copy of the existing node.json`. Before stopping or rolling back an unconfirmed node, setup checks whether `kedgr-node` is active and whether the installed binary can reach its own listen address. If both checks pass but the agent's server cannot reach it, the step reports `kedgr-node runs and listens on <wantAddr>, but <agent server> cannot reach it: allow <port>/tcp from <agent server> to <address>`. If the agent's server reaches it and the last listing succeeded but showed this server as neither `current` nor `behind` (or absent), the step reports `kedgr-node runs and <agent server> reaches <wantAddr>, but the agent does not list this server as current`. Setup appends `; kedgr-node was stopped` after a successful first-install stop or `; the previous kedgr node was put back` after a successful upgrade rollback. An unconfirmed recovery appends `; stopping it could not be confirmed` or `; restoring and restarting the previous one could not be confirmed`. The no-change path leaves the node running and adds no recovery suffix. An exit 1 from the remote reach check confirms unreachability only with its exact `reach: not reachable` diagnostic on stderr and no other output; a sudo refusal or other inconclusive result keeps the existing failure text. Setup cancelled before diagnosis also keeps the existing text; cancellation during diagnosis does not cancel its bounded probes or recovery.
 - `verify` confirms that the agent sees the server in Swarm `ready` state with node protocol `current`, and prints its Swarm state, availability and node status. It does not check availability (a drained server still passes setup), so check the `Availability` column of `kedgr server list -e prod` to confirm the server will accept tasks.
 
 Pass `--server <name>` to set up or upgrade one server at a time. When targeting a non-agent server, setup refuses to put a node ahead of an older agent (`the agent runs an older node protocol; set up the agent's server first`), so upgrade the agent's server first when upgrading server by server. With `--json`, setup writes one JSON object per line (JSON Lines), each with `"server"` set to the manifest server name.
@@ -3971,6 +4570,8 @@ kedgr df --server api1 -e prod
 ```
 
 `kedgr doctor` includes the `servers` check (warning when a node is `behind`, critical on any node fault) and the `docker_versions` check (warning when ready nodes report different Docker versions). The cluster monitor checks `server:<name>` and `disk:<server>:<mount>` for each remote server plus `swarm_managers` and `docker_versions` every 30 seconds and alerts through the agent's cluster alert channels. In `kedgr ui`, the Server tab lists every server so you can switch meters between them; `kedgr mcp` exposes `list_servers`.
+
+Daily vulnerability scans use each server's own local clock and Docker Engine. Enable or disable them with a manifest covering every registered node, across all hosted environments; ordinary node-only setup inherits the saved agent setting. Explicit changes require a complete registration read from the installed agent. Upgrade an older agent with setup without Trivy flags before retrying. Upgrade the agent before the nodes. A protocol 2 node can run Compose while its Trivy coverage warns until it is upgraded. The agent merges findings and sends one alert per affected workload, including remote-only Compose services. See [daily vulnerability scans](#daily-vulnerability-scans) and [coverage and findings](#vulnerabilities-in-running-images).
 
 #### Place apps and the ingress connector
 
@@ -4074,6 +4675,135 @@ usage: kedgr <command> [arguments]
 
 Use `kedgr help <command> [subcommand]` to see its usage and flags without running it. `-h` and `--help` request help only in a Kedgr flag position before `--`. For example, `kedgr help run` shows help for `run`.
 
+<!-- kedgr-output: help-context.golden -->
+```text
+usage: kedgr context <subcommand> [flags]
+usage: kedgr context add --project PROJECT -e ENV --url URL --token-env VAR [--host LABEL] [--save-token] [--config FILE]
+Flags:
+  --config VALUE     Update this CLI configuration file
+  -e VALUE           Environment of the context to add (required)
+  --host VALUE       Display label for grouping this context in the UI
+  --project VALUE    Select the project
+  --save-token       Read the token and save it in the credential store
+  --token-env VALUE  Name of the environment variable that holds the token
+  --url VALUE        Agent URL for this context
+  -h, --help         Show this help
+usage: kedgr context current --context PROJECT/ENV [--config FILE] [--json]
+       kedgr context current [-e ENV] [--project PROJECT] [--config FILE] [--manifest-dir DIR] [--json]
+Flags:
+  --config VALUE        Use this CLI configuration file
+  --context VALUE       Select a configured project and environment as PROJECT/ENV
+  -e VALUE              Select the environment (defaults to KEDGR_ENV)
+  --json                Print output as JSON
+  --manifest-dir VALUE  Read the manifest from this directory
+  --project VALUE       Select the project
+  -h, --help            Show this help
+usage: kedgr context link [--manifest-dir DIR] [--replace] [--config FILE]
+Flags:
+  --config VALUE        Use this CLI configuration file
+  --manifest-dir VALUE  Find kedgr.yml here or in this directory's .kedgr folder
+  --replace             Replace the project's linked directory
+  -h, --help            Show this help
+usage: kedgr context list [--config FILE] [--check] [--tree | --json]
+Flags:
+  --check         Ask each agent to confirm its project and environment
+  --config VALUE  Use this CLI configuration file
+  --json          Print output as JSON
+  --tree          Group contexts by agent URL and show linked directories
+  -h, --help      Show this help
+usage: kedgr context remove --project PROJECT -e ENV [--config FILE] [--delete-token]
+Flags:
+  --config VALUE   Update this CLI configuration file
+  --delete-token   Delete the stored token before removing the context
+  -e VALUE         Environment of the context to remove (required)
+  --project VALUE  Select the project
+  -h, --help       Show this help
+usage: kedgr context unlink --project PROJECT [--config FILE]
+Flags:
+  --config VALUE   Use this CLI configuration file
+  --project VALUE  Select the project
+  -h, --help       Show this help
+Links remember one manifest directory per project beside the selected configuration.
+config.json uses config.links.json.
+--tree lists contexts by agent URL; --check also discovers hosted names.
+--tree --json is not supported.
+```
+
+<!-- kedgr-output: help-cloudflare.golden -->
+```text
+usage: kedgr cloudflare <subcommand> [flags]
+usage: kedgr cloudflare accounts [--json]
+Flags:
+  --json      Print output as JSON
+  -h, --help  Show this help
+usage: kedgr cloudflare connect --context PROJECT/ENV [--config FILE] [--manifest-dir DIR] [--account-id ID] [--dry-run] [--confirm PROJECT/ENV] [--resume] [--json]
+       kedgr cloudflare connect [-e ENV] [--project PROJECT] [--config FILE] [--manifest-dir DIR] [--account-id ID] [--dry-run] [--confirm PROJECT/ENV] [--resume] [--json]
+Flags:
+  --account-id VALUE    Select this accessible Cloudflare account
+  --config VALUE        Use this CLI configuration file
+  --confirm VALUE       Confirm the target as PROJECT/ENVIRONMENT
+  --context VALUE       Select PROJECT/ENV and its linked manifest directory; --manifest-dir overrides it
+  --dry-run             Preview what would happen without making changes
+  -e VALUE              Select the environment (defaults to KEDGR_ENV)
+  --json                Print output as JSON
+  --manifest-dir VALUE  Read the manifest from this directory
+  --project VALUE       Select the project
+  --resume              Reconcile an existing Cloudflare credential operation
+  -h, --help            Show this help
+usage: kedgr cloudflare disconnect --context PROJECT/ENV [--config FILE] [--confirm PROJECT/ENV] [--resume] [--mark-retired TOKEN_ID] [--json]
+       kedgr cloudflare disconnect [-e ENV] [--project PROJECT] [--config FILE] [--confirm PROJECT/ENV] [--resume] [--mark-retired TOKEN_ID] [--json]
+Flags:
+  --config VALUE        Use this CLI configuration file
+  --confirm VALUE       Confirm the target as PROJECT/ENVIRONMENT
+  --context VALUE       Select a configured project and environment as PROJECT/ENV
+  -e VALUE              Select the environment (defaults to KEDGR_ENV)
+  --json                Print output as JSON
+  --mark-retired VALUE  Confirm that this absent previous Cloudflare token ID is already retired
+  --project VALUE       Select the project
+  --resume              Reconcile an existing Cloudflare credential operation
+  -h, --help            Show this help
+usage: kedgr cloudflare login [--permissions discovery|tunnel|dns] [--no-browser] [--json]
+Flags:
+  --json               Print output as JSON
+  --no-browser         Print the sign-in link instead of opening a browser
+  --permissions VALUE  Permission profile to request: discovery, tunnel, or dns (default dns)
+  -h, --help           Show this help
+usage: kedgr cloudflare logout [--revoke] [--json]
+Flags:
+  --json      Print output as JSON
+  --revoke    Also ask Cloudflare to revoke the current refresh grant
+  -h, --help  Show this help
+usage: kedgr cloudflare rotate --context PROJECT/ENV [--config FILE] [--confirm PROJECT/ENV] [--resume] [--mark-retired TOKEN_ID] [--json]
+       kedgr cloudflare rotate [-e ENV] [--project PROJECT] [--config FILE] [--confirm PROJECT/ENV] [--resume] [--mark-retired TOKEN_ID] [--json]
+Flags:
+  --config VALUE        Use this CLI configuration file
+  --confirm VALUE       Confirm the target as PROJECT/ENVIRONMENT
+  --context VALUE       Select a configured project and environment as PROJECT/ENV
+  -e VALUE              Select the environment (defaults to KEDGR_ENV)
+  --json                Print output as JSON
+  --mark-retired VALUE  Confirm that this absent previous Cloudflare token ID is already retired
+  --project VALUE       Select the project
+  --resume              Reconcile an existing Cloudflare credential operation
+  -h, --help            Show this help
+usage: kedgr cloudflare status [--json]
+       kedgr cloudflare status --context PROJECT/ENV [--config FILE] [--json]
+       kedgr cloudflare status -e ENV [--project PROJECT] [--config FILE] [--json]
+Flags:
+  --config VALUE   Use this CLI configuration file
+  --context VALUE  Select a configured project and environment as PROJECT/ENV
+  -e VALUE         Select the environment for remote status (bare status stays local)
+  --json           Print output as JSON
+  --project VALUE  Select the project
+  -h, --help       Show this help
+usage: kedgr cloudflare zones [--account-id ID] [--json]
+Flags:
+  --account-id VALUE  List zones in this accessible Cloudflare account
+  --json              Print output as JSON
+  -h, --help          Show this help
+Local commands: no project checkout or agent configuration is required.
+Sessions stay in the OS credential store (KEDGR_TOKEN_STORE=none keeps login session-only).
+```
+
 <!-- kedgr-output: help-deploy.golden lines=1-8 -->
 ```text
 usage: kedgr deploy [APP] [flags]
@@ -4082,23 +4812,36 @@ Flags:
   --project VALUE       Select the project
   --config VALUE        Use this CLI configuration file
   --json                Print output as JSON
+  --context VALUE       Select PROJECT/ENV and its linked manifest directory; --manifest-dir overrides it
   --lock-wait VALUE     Time to wait for a deploy lock held by an operation or run
-  --dry-run             Preview what would happen without making changes
 ```
 
-Commands that target one environment need `-e <env>`, or else `$KEDGR_ENV` when `-e` is not given; `ui` can also choose a configured context at startup. A given `-e` wins. It picks the project with `--project`, else from the manifest directory, else the only project that has that environment. It reads the CLI configuration file that [How to read the commands](#how-to-read-the-commands) describes; `--config <file>` names another. The tables list only the other flags. Most commands take `--json`. `context current` uses the same environment and project selection offline. `context list --check` checks every configured entry with that entry's own URL and credential; it takes no environment selector.
+The seven commands listed under [How to read the commands](#how-to-read-the-commands) also accept `--context PROJECT/ENV`. Without that selector, commands that target one environment need `-e <env>`, or else `$KEDGR_ENV` when `-e` is not given; `ui` can also choose a configured context at startup. A given `-e` wins. It picks the project with `--project`, else from the manifest directory, else the only project that has that environment. It reads the CLI configuration file that [How to read the commands](#how-to-read-the-commands) describes; `--config <file>` names another. The tables list only the other flags. Most commands take `--json`. `context current` uses the same environment and project selection offline. `context list --check` checks every configured entry with that entry's own URL and credential; it takes no environment selector.
 
 A name from the manifest's `aliases` runs the command line it stands for; see [Aliases](#aliases). It is expanded before any flag is checked. Quotes are not interpreted, `-e` and `--config` are not allowed in it, the environment comes from `-e` or `$KEDGR_ENV` as for other agent commands, the arguments you give after the name are appended, and the MCP server does not offer it.
 
 Scope is the least token that may run the command. `read` < `deploy` < `admin`.
 
+Exactly these commands accept `--context PROJECT/ENV`. Every row requires a
+configured pair. File commands use the link unless `--manifest-dir` overrides it.
+
+| Command | Needs a checkout | Reads credentials |
+| --- | --- | --- |
+| `context current` | No | No |
+| `config validate` | Yes | No |
+| `deploy` | Yes | Yes |
+| `apply` | Yes | Yes |
+| `ps` | No | Yes |
+| `logs` | No | Yes |
+| `server list` | No | Yes |
+
 #### Read
 
 | Command | Scope | Flags and arguments | What it does |
 | --- | --- | --- | --- |
-| `ps` | read | `--all`, `--json` | Managed apps, roles, Docker names, replicas, health, running images and backup ages, and the servers when there are several. `--all` includes other visible workloads. |
+| `ps` | read | `--context`, `--all`, `--json` | Managed apps, roles, Docker names, replicas, health, running images and backup ages, and the servers when there are several. `--all` includes other visible workloads. |
 | `describe <app>` | read | | One app in full: roles, tasks, last deploys, job results, and the drift from its applied release. |
-| `logs <app>` | read | `--follow`/`-f`, `--tail <n>`, `--since <duration or time>`, `--grep <regex>`, `--role <name>`, `--replica <id>` | Container logs, read from Docker. |
+| `logs <app>` | read | `--context`, `--follow`/`-f`, `--tail <n>`, `--since <duration or time>`, `--grep <regex>`, `--role <name>`, `--replica <id>` | Container logs, read from Docker. |
 | `stats` | read | `--server <name>`, `--watch`, `--since <duration up to 1h>` | Server and container metrics (plus uptime, health and restarts per managed container in current text output). `--server` selects one server in a cluster; `--watch` takes precedence over `--since`. |
 | `df` | read | `--server <name>` | Disk space and Docker disk usage. `--server` selects one server in a cluster. |
 | `history <app>` | read | `--diff <release id> [<other release id>]` | Releases and failed deploys, with reasons and operation ids. With `--diff`, what a release changes compared with another. |
@@ -4108,7 +4851,7 @@ Scope is the least token that may run the command. `read` < `deploy` < `admin`.
 | `jobs` | read | | Every job, its schedule, next occurrence and last run. |
 | `audit` | read | | The last 100 changes: who, what, when, outcome. |
 | `agent-info` | read | | Environment, host, protected flag, agent version. |
-| `server list` | read | `--json` | The servers of the agent's Swarm cluster: name, role, state, availability, address, the environment's running tasks and labels. |
+| `server list` | read | `--context`, `--json` | The servers of the agent's Swarm cluster: name, role, state, availability, address, the environment's running tasks and labels. |
 | `lock status` | read | | Whether the deploy lock is held, by whom and why, and, for a deploy of every app, its progress. |
 | `backup list` | read | `--backup <name>` | Backups in object storage, with their keys. |
 | `ingress status` | read | | Tunnel health, connectors, hostnames and DNS records. |
@@ -4121,14 +4864,15 @@ Every one of these also reads `-e` and `--config`. All accept `--json` except `s
 
 | Command | Scope | Flags it reads | What it does |
 | --- | --- | --- | --- |
-| `deploy <app>` | deploy | `--dry-run`, `--lock-wait <duration>`, `--diff`, `--detailed-exitcode`, `--request-id`, `--manifest-dir`, `--version`, `--commit`, `--adopt`, `--replace-existing`, `--allow-recreate` | Deploy an image app or a Compose app. `--diff` shows a field comparison in a dry run or before rollout. On a protected environment a human admin may give a tag. After checkout is frozen the CLI resolves that tag, shows the pinned digest and plan, and asks before admission. CI and agent tokens still give a digest. |
-| `deploy` (no app) | deploy | `--dry-run`, `--lock-wait <duration>`, `--diff`, `--detailed-exitcode`, `--manifest-dir`, `--version` (repeatable, `<app>=<ref>`), `--commit` | Deploy every app of the manifest in `depends_on` order and stop at the first failure or hold. Holds one deploy lock for the whole run. An image app given no version keeps the one it runs. `--diff` shows the field comparison for each app as it is reached. An interactive protected selection checks every plan before one confirmation. Refuses `--adopt`, `--replace-existing`, `--allow-recreate` and `--request-id`. |
+| `checks accept public_ports` | admin, human only | `--json` | Replace the control server's accepted public TCP bindings for all hosted environments. Starts no operation and has no dry run. |
+| `deploy <app>` | deploy | `--context`, `--dry-run`, `--lock-wait <duration>`, `--diff`, `--detailed-exitcode`, `--request-id`, `--manifest-dir`, `--version`, `--commit`, `--adopt`, `--replace-existing`, `--allow-recreate` | Deploy an image app or a Compose app. `--diff` shows a field comparison in a dry run or before rollout. On a protected environment a human admin may give a tag. After checkout is frozen the CLI resolves that tag, shows the pinned digest and plan, and asks before admission. CI and agent tokens still give a digest. |
+| `deploy` (no app) | deploy | `--context`, `--dry-run`, `--lock-wait <duration>`, `--diff`, `--detailed-exitcode`, `--manifest-dir`, `--version` (repeatable, `<app>=<ref>`), `--commit` | Deploy every app of the manifest in `depends_on` order and stop at the first failure or hold. Holds one deploy lock for the whole run. Omitting `--version` keeps each image app's running version. An explicitly empty `--version ""` is refused with `--version requires a REF` and exit 2. `--diff` shows the field comparison for each app as it is reached. An interactive protected selection checks every plan before one confirmation. Refuses `--adopt`, `--replace-existing`, `--allow-recreate` and `--request-id`. |
 | `promote <app>` | deploy | `--from` (required), `--dry-run`, `--request-id`, `--manifest-dir`, `--commit` | Deploy the applied release of the same app in `--from` to this environment after a pinned preview and confirmation. |
-| `apply` | deploy | `--dry-run`, `--manifest-dir`, `--commit` | Apply the environment settings of the manifest (probes, peers, alerts, destinations, telemetry and the rest) without deploying an app. Prints the changes, or `no changes`. Refused while the lock is held. |
+| `apply` | deploy | `--context`, `--dry-run`, `--manifest-dir`, `--commit` | Apply the environment settings of the manifest (probes, peers, alerts, destinations, telemetry and the rest) without deploying an app. Prints the changes, or `no changes`. Refused while the lock is held. |
 | `rollback <app>` | deploy | `--dry-run`, `--lock-wait <duration>`, `--request-id`, `--to`, `--revert-schema`, `--adopt`, `--replace-existing`, `--allow-recreate` | Return to the previous release, or the one named by `--to`. The environment's settings stay as they are. |
 | `restart <app>` | deploy | `--dry-run`, `--lock-wait <duration>`, `--request-id`, `--role` | Restart an app's tasks or containers. |
 | `scale <app>` | deploy | `--dry-run`, `--lock-wait <duration>`, `--request-id`, `--role`, `--replicas` (required) | Change the replica count of an image app. `--manifest-dir` is used for project selection when `--project` is omitted. |
-| `diagnostics <operation id>` | deploy | none | Evidence of a failed operation. |
+| `diagnostics <operation id>` | deploy | none | The reason and any evidence of a failed operation. |
 | `follow <request id>` | deploy | none | Find the operation this token admitted under a request id and follow it to its end, as the command that sent it would have. It admits nothing again. |
 | `lock acquire` | deploy | `--dry-run`, `-m`/`--message` (required) | Freeze deploys. |
 | `lock release` | deploy | `--dry-run` | Let deploys run again. It refuses `-m`. It ends a manual lock; with an `admin` token it also ends an idle run lock. |
@@ -4174,16 +4918,26 @@ Flags that belong to one command only: `--detailed-exitcode` (`deploy`), `--reve
 
 | Command | Flags | What it does |
 | --- | --- | --- |
-| `setup` | `-e`, `--project`, `--host`, `--server`, `--local`, `--listen` (first run; optional when setup picks the server from the manifest and it has `address`), `--config`, `--manifest-dir`, `--network`, `--protected`, `--no-install-docker`, `--dry-run`, `--json`, `--verbose`, `--binary`, `--key-file`, `--new-token`, `--show-token`, `--cluster-alerts FILE\|none`, `--cluster-secret NAME`, `--remove`, `--purge` (with `--remove`) | Prepare a server, install or upgrade the agent, manage hosted environments, and configure server alerts over SSH or on the server. Exit 0 when setup succeeds, 1 when a step fails or the manifest could not be loaded before setup starts, 2 for invalid command-line usage, and 130 when interrupted with Ctrl-C. Run one setup at a time against a server. |
+| `setup` | `-e`, `--project`, `--host`, `--server`, `--local`, `--listen` (first run; optional when setup picks the server from the manifest and it has `address`), `--config`, `--manifest-dir`, `--network`, `--protected`, `--no-install-docker`, `--dry-run`, `--json`, `--verbose`, `--binary PATH` (repeatable), `--key-file`, `--new-token`, `--show-token`, `--cluster-alerts FILE\|none`, `--enable-trivy`, `--trivy-hour H` (with `--enable-trivy`), `--disable-trivy`, `--cluster-secret NAME`, `--remove`, `--purge` (with `--remove`) | Prepare a server, install or upgrade the agent, manage hosted environments, and configure server alerts over SSH or on the server. Exit 0 when setup succeeds, 1 when a step fails or the manifest could not be loaded before setup starts, 2 for invalid command-line usage, and 130 when interrupted with Ctrl-C. Run one setup at a time against a server. |
 | `server drain`, `activate`, `remove` | `-e`, `--project`, `--manifest-dir`, `--timeout` (`drain` only, default `10m`), `--dry-run`, `--json` | Drain, activate or remove a cluster server over SSH to the manifest's `agent: true` server ([Drain, activate and remove a server](#drain-activate-and-remove-a-server)). |
 | `migrate` | `-e`, `--project`, `--host`, `--server`, `--listen`, `--manifest-dir`, `--binary`, `--no-install-docker`, `--config`, `--dry-run`, `--abort`, `--cleanup`, `--json`, `--verbose` | Move a hosted environment to another server over SSH and through both agents ([Move an environment to another server](#move-an-environment-to-another-server)). `--abort` starts the old server again before the retire; `--cleanup` removes the old server's copy once the move has finished, or the new server's stopped copy once the move was given up. Exit 0 when the move, abort or cleanup succeeds or finds nothing to do, 1 when a step fails, 2 for invalid command-line usage. |
 | `context add` | `--project`, `-e`, `--url`, `--token-env`, `--host`, `--save-token`, `--config` | Add or replace one environment of one project in the CLI configuration. Prints `added`, `updated`, or `already`. With `--host LABEL`, sets the display label. With `--save-token`, reads the token and saves it in the credential store. Needs no agent. |
-| `context current` | `-e`, `--project`, `--config`, `--manifest-dir`, `--json` | Show the effective target and where each choice came from, without contacting the agent or reading credentials. |
-| `context list` | `--config`, `--check`, `--json` | With `--check`, ask each agent to confirm its project and environment; exit 1 if any check fails. One row per context: project, environment, URL, token variable, `yes` or `no` for whether the variable is set, and `stored`, `not stored`, or `unknown` for the stored token. Never a token. With no entries, or a missing file, prints `no contexts configured`; with `--json`, `[]`. |
+| `context current` | `--context`, `-e`, `--project`, `--config`, `--manifest-dir`, `--json` | Show the effective target and where each choice came from, without contacting the agent or reading credentials. |
+| `context list` | `--config`, `--check`, `--tree`, `--json` | Flat text prints one row per context: project, environment, URL, token variable, `yes` or `no` for whether the variable is set, and `stored`, `not stored`, or `unknown` for the stored token. Flat listing ignores links; with no contexts it prints `no contexts configured`, or `[]` with `--json`. Tree output groups pairs by full agent URL and shows linked directories or `unlinked`, credential status and any check result. Orphaned mappings appear under `Orphaned links`, even with no configured contexts. An empty tree prints `no contexts configured` only when there are neither contexts nor links. `--tree --json` exits 2. With `--check`, verify configured identities using each entry's own credential; exit 1 if any check fails. Checked trees also discover hosted names without local contexts at that URL. No output includes a token value. |
+| `context link` | `--manifest-dir`, `--replace`, `--config` | Save a project's local manifest directory; see [Link a local checkout](#link-a-local-checkout). |
+| `context unlink --project NAME` | `--config` | Remove only that project's directory association. Repeating succeeds. |
 | `context remove` | `--project`, `-e`, `--config`, `--delete-token` | Remove one context from the CLI configuration. `--delete-token` deletes its stored token first. |
+| `cloudflare login` | `--permissions discovery\|tunnel\|dns`, `--no-browser`, `--json` | Authorize Kedgr with Cloudflare over local loopback PKCE OAuth and save the session in the OS credential store (`KEDGR_TOKEN_STORE=none` keeps the login in memory for that process only). |
+| `cloudflare status` | `--context`, `-e`, `--project`, `--config`, `--json` | Without target flags, show local Cloudflare sign-in state without calling Cloudflare. With `--context` or `-e`, inspect the environment's Cloudflare credential mode, recorded Access capability, `access_outstanding` (and manifest-derived `access_required` when a manifest is available), agent read checks, optional OAuth policy verification, and any kept tunnel without needing a checkout. |
+| `cloudflare accounts` | `--json` | List Cloudflare accounts accessible to a saved Cloudflare session (no project or agent config needed), renewing the session first if needed. |
+| `cloudflare zones` | `--account-id ID`, `--json` | List Cloudflare zones accessible to a saved Cloudflare session (no project or agent config needed), or in one accessible account with `--account-id`. |
+| `cloudflare connect` | `--context`, `-e`, `--project`, `--config`, `--manifest-dir`, `--account-id`, `--dry-run`, `--confirm`, `--resume`, `--json` | Preview (`--dry-run`), provision, migrate, or reconcile (`--resume`) a least-privilege managed Cloudflare account API token for one environment. |
+| `cloudflare rotate` | `--context`, `-e`, `--project`, `--config`, `--confirm`, `--resume`, `--mark-retired`, `--json` | Rotate an environment's managed Cloudflare credential without a checkout, verify the replacement, retire the previous token, or reconcile with `--resume` / `--mark-retired`. |
+| `cloudflare disconnect` | `--context`, `-e`, `--project`, `--config`, `--confirm`, `--resume`, `--mark-retired`, `--json` | Detach and retire a managed Cloudflare credential once no live ingress, route, Access, connector, tunnel-token, or pending approval dependency remains (a kept tunnel alone is preserved and explained). |
+| `cloudflare logout` | `--revoke`, `--json` | Remove the saved local Cloudflare session. `--revoke` also asks Cloudflare to revoke the refresh grant. Neither deletes environment API tokens. |
 | `version` | `--json` | The CLI's version and platform. |
 | `update` | `--check`, `--version`, `--json` | Replace this CLI with the latest release, or the one `--version` names. Exit 0 when updated or nothing to do, 1 on a refusal or failure, 2 for usage. |
-| `config validate` | `-e`, `--manifest-dir` | Check the merged manifest. Prints `manifest valid`. |
+| `config validate` | `--context`, `-e`, `--manifest-dir`, `--json`, `--config` with `--context` only | Check the merged manifest. On success, text prints `manifest valid` on stdout and any warnings on stderr. With `--json`, stdout is an object with a `warnings` array, empty when there are no warnings. |
 | `config show` | `-e`, `--manifest-dir`, `--json`, `--origin` | Print the merged manifest. With `--origin`, one line per value with the file and line that set it, or `default`. |
 | `config schema` | `--overlay` | Print a JSON Schema (draft-07) of the manifest, or with `--overlay` of an overlay, for an editor. Needs no `-e`. |
 | `docs` | an optional section name | Print the manifest reference, or one section of it, such as `docs backups`. |
@@ -4194,7 +4948,7 @@ Flags that belong to one command only: `--detailed-exitcode` (`deploy`), `--reve
 | `ui` | `-e`, `--project`, `--config` | The terminal UI. Without `-e`, opens one eligible context or offers a picker. |
 | `mcp` | `-e`, `--config`, `--manifest-dir` | The MCP server on standard input and output. |
 
-`setup`, `migrate` and `server drain|activate|remove` are the commands that use SSH. They use your own `ssh` with key login, need root or passwordless `sudo` on the server ([how to check and set up both](#log-in-with-a-key-and-sudo-without-a-password)), and are not available through the API or MCP. `setup` is not recorded in the agent's audit log (the server's SSH and `sudo` logs record it); `server drain`, `activate` and `remove` log to the agent server's journal under `kedgr-server`; the requests `migrate` makes to the agents are audited. `context` edits the CLI configuration on this machine and contacts no agent. Every other command goes through the agent's API.
+`setup`, `migrate` and `server drain|activate|remove` are the commands that use SSH. They use your own `ssh` with key login, need root or passwordless `sudo` on the server ([how to check and set up both](#log-in-with-a-key-and-sudo-without-a-password)), and are not available through the API or MCP. `setup` is not recorded in the agent's audit log (the server's SSH and `sudo` logs record it); `server drain`, `activate` and `remove` log to the agent server's journal under `kedgr-server`; the requests `migrate` makes to the agents are audited. `context` manages local configuration and links; only `context list --check` contacts agents. `cloudflare login`, `accounts`, `zones`, `logout`, and bare `cloudflare status` run locally without contacting agents or MCP; `cloudflare connect`, `cloudflare status --context`, `cloudflare rotate`, and `cloudflare disconnect` talk to both Cloudflare and the selected agent's admin API (never through MCP). Every other command goes through the agent's API.
 
 ### Exit codes
 
@@ -4264,10 +5018,15 @@ The manifest is `kedgr.yml` plus `kedgr.<env>.yml`. Unknown keys are errors. "Re
 
 | Key | Applies to | Type | Default | Meaning |
 | --- | --- | --- | --- | --- |
+| `hostnames[].access` | compose | name | none | A policy from `ingress.cloudflare.access.policies` protecting this Compose hostname. Omit for public access; an empty reference is invalid. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
 | `kind` | both | string | required | The kind of app: an image app runs as Swarm services, a Compose app as a Docker Compose project. One of `image`, `compose`. |
 | `image` | image | string | required | The image's repository, with no tag or digest. |
 | `roles` | image | map | required | The app's roles, by name, at least one. A role is a set of containers that run the image with a command, replicas and health check of its own. |
 | `file` | compose | string | required | The Compose file's path, relative to the manifest directory. No `..`. |
+| `hostnames` | compose | list | none | Public hostnames of a Compose app. Each entry names the hostname, service and container port. Needs `ingress`. A hostname belongs to one app and service. Needs 3.2.0-rc.1 or later: set `min_version` to at least 3.2.0-rc.1. |
+| `hostnames[].hostname` | both | string | required | The public hostname, unique across image roles and Compose apps. Needs 3.2.0-rc.1 or later: set `min_version` to at least 3.2.0-rc.1. |
+| `hostnames[].service` | both | name | required | The Compose service to publish. It must join the environment's shared network and want at least one replica. Needs 3.2.0-rc.1 or later: set `min_version` to at least 3.2.0-rc.1. |
+| `hostnames[].port` | both | integer | required | The service's container port, from 1 to 65535. Needs 3.2.0-rc.1 or later: set `min_version` to at least 3.2.0-rc.1. |
 | `project_name` | compose | name | `<project>-<environment>-<app>` | The Compose project name. Never change it once the app holds data. |
 | `stateful` | compose | boolean | `false` | Recreating, removing or scaling down the app's containers needs `--allow-recreate` and an `admin` token. Once a release with `stateful: true` is applied, a deploy, rollback or adoption that drops it or changes the app's kind is refused until an admin runs `kedgr stateful clear APP`. |
 | `depends_on` | both | list | none | The apps that `kedgr deploy` without an app deploys before this one. Each must be another app of the manifest, listed once, with no cycle. It orders nothing else. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
@@ -4288,7 +5047,7 @@ The manifest is `kedgr.yml` plus `kedgr.<env>.yml`. Unknown keys are errors. "Re
 | `deploy.drain_timeout` | image | duration | `30s` | Time the old version gets to finish its requests. Once Kedgr confirms the new replicas are healthy, it allows this duration plus 15 seconds for Swarm to complete the update and the old tasks to drain. |
 | `deploy.start_attempts` | image | integer | `3` | Failed task starts that a rollout tolerates before it gives up, from 1 to 10. An update of a start-first role with a Docker health check that replaces running tasks ignores it: Kedgr stops waiting at the first failed start, captures diagnostics, then restores the previous version. |
 | `deploy.order` | image | string | none | How an update replaces each role's old version. `start-first` starts the new one beside the old one. `stop-first` stops the old one before the new one starts, so two versions never write a volume at once. Empty: `stop-first` for a role that mounts a read-write volume, and `start-first` for any other role. `config validate` warns about `start-first` on a role with a read-write volume, and about more than one replica of one. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. One of `start-first`, `stop-first`. |
-| `deploy.verify` | image | boolean | `true` | Whether a deploy checks, once the new version serves, that each role with a `port` answers on the shared network and that each of its `hostnames` answers from outside. A check that fails only warns: the deploy still succeeds. `false` turns both off. It does not turn off a role's `readiness`. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
+| `deploy.verify` | both | boolean | `true` | Whether a deploy checks, once the new version serves, that published hostnames answer from outside. Image apps also check that each role with a `port` answers on the shared network. A check that fails only warns: the deploy still succeeds. `false` turns these checks off. It does not turn off a role's `readiness`. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
 | `deploy.retain` | both | integer | `5` | The number of recent releases and, separately, terminal operation journals kept per app, at least 1. The applied release is kept as well. A value of 1 leaves no previous release for an ordinary rollback. |
 | `hooks` | image | map | none | Steps that run around a deploy. An overlay's list replaces the base manifest's. |
 | `hooks.pre_deploy` | image | list | none | Steps that run in order before the new version starts. A failed step stops the deploy. |
@@ -4301,6 +5060,7 @@ Roles belong to image apps.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `access` | name | none | A policy from `ingress.cloudflare.access.policies` protecting every hostname of this role. Requires role hostnames. Omit for public access; an empty reference is invalid. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
 | `service` | name | `<project>-<environment>-<app>-<role>` | The name of the role's Swarm service. Set it to adopt an existing service. |
 | `command` | list | the image's | The container's command, as a list. |
 | `entrypoint` | list | the image's | The container's entrypoint, as a list. `command` is passed to it as arguments. Needs 0.2.0 or later: set `min_version` to at least 0.2.0. |
@@ -4453,8 +5213,17 @@ A probe has exactly one of `http`, `tcp` and `service`.
 
 #### `ingress`
 
+Image roles publish with `apps.<name>.roles.<role>.hostnames` and select a policy with `apps.<name>.roles.<role>.access`. Compose apps publish with `apps.<name>.hostnames`, whose entries specify `hostname`, `service`, `port` and optional `access`. Access keys need 3.2.0-rc.2 or later. Omission of `access` means public; removing it can make a hostname public. See the managed-ingress guide for adoption, takeover and cleanup.
+
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `cloudflare.access` | map | none | Cloudflare Access protection for hostname policy references. Requires a Zero Trust account with one-time PIN login. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.login` | list | required | The login methods: exactly `[onetimepin]`. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.session` | duration | `168h` | Application session duration from `0s` through `720h`, inclusive. Uses Go duration units, including compound durations. Kedgr does not change the global session; ingress status reports when it is shorter. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.policies` | map | required | Named reusable allow policies, created on first use by a deployed protected hostname. At least one policy is required. Matching unmarked policies are adopted read-only. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.policies.<name>` | map | none | One allow policy. At least one email or email domain is required; the lists form a union. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.policies.<name>.emails` | list | none | Bare email addresses, without display names, comments or whitespace. Domains ignore case; mailbox local parts retain case. No duplicate addresses. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
+| `cloudflare.access.policies.<name>.email_domains` | list | none | Email domains, without wildcards, URLs or an `@` prefix. Domains ignore case and must not repeat. Needs 3.2.0-rc.2 or later: set `min_version` to at least 3.2.0-rc.2. |
 | `cloudflare` | map | required | Managed ingress: Kedgr owns the tunnel, the connector that runs on the server, the hostname routes and the DNS records. |
 | `cloudflare.account_id` | string | required | The Cloudflare account that owns the tunnel. |
 | `cloudflare.api_token_secret` | secret name | required | The secret that holds the Cloudflare API token. |
@@ -4600,75 +5369,30 @@ Besides these, Kedgr creates Docker objects: Swarm services named `<project>-<en
 - **Telegram and one HTTP webhook are the only alert channels.** Email, Slack and the others are reached through the webhook.
 - **Images are not built.** CI builds and pushes them.
 - **A Compose app has no automatic rollback, no `scale` and no `--version`.** `exec` works on a Compose app with `--service`. A Compose `build:` is refused.
-- **`hostnames` only on image apps.** Compose services are published by a rule you add in Cloudflare.
-- **Release downloads need a published release of that version.** The repository's release workflow publishes one when a version tag (`v*`) is pushed, with the `kedgr-<os>-<arch>` CLIs, `checksums.txt`, its signature `checksums.txt.sig` and a provenance attestation for each binary. A release publishes only a commit whose CI run succeeded, and the workflow can also be run by hand as a dry run that signs with a key made for that run and publishes nothing. A Linux CLI of the server's architecture uploads itself. A release CLI on another platform downloads its own version from the release site (`KEDGR_RELEASE_URL` overrides it) and installs it only when its signed checksum matches (see "Verifying a release"). A development build on another platform, or a version with no published release, uses `--binary <path>` instead.
+- **Compose hostnames serve one selected running replica.** They need the service itself on the shared network and at least one desired replica. Scaling the service does not load-balance its public hostname. They need Kedgr v3.2.0-rc.1 or later on the CLI and agent.
+- **Release downloads need a published release of that version.** The repository's release workflow publishes one when a version tag (`v*`) is pushed, with the `kedgr-<os>-<arch>` CLIs, `checksums.txt`, its signature `checksums.txt.sig` and a provenance attestation for each binary. A release publishes only a commit whose CI run succeeded, and the workflow can also be run by hand as a dry run that signs with a key made for that run and publishes nothing. A Linux CLI of the server's architecture uploads itself. A release CLI on another platform downloads its own version from the release site (`KEDGR_RELEASE_URL` overrides it) and installs it only when its signed checksum matches (see "Verifying a release"). A development build on another platform, or a version with no published release, uses `--binary <path>` instead. Setup accepts one build per architecture by repeating that flag; migration keeps its single-path option.
 - **A move has downtime and moves only volumes the environment created that hold their own data.** `kedgr migrate` stops the apps for the copy; there is no read-only phase. A volume created outside the environment, a bind-backed volume and a volume of another driver stay on the old server; `--dry-run` lists them with the reason.
 - **A scheduled restore drill is not built.** You verify restores by hand (steps 10 and 15).
 
 #### Not verified against real services
 
-The runs below up to 2026-12-05 predate the rename to Kedgr and name commands and files as they were then.
+- Cloudflare's answer for an account that never enabled Zero Trust has not
+  been verified against real Cloudflare. The fake exercises the control plane;
+  `test/fakecloudflared` neither proxies requests nor validates JWTs.
 
-Berthy's own tests and the phase verification records (`docs/phase-*-verification.md`) ran against a real Docker Swarm, a real registry and fixtures. On 2026-11-17 the owner also ran Berthy by hand against real services:
+If you rely on any of these scenarios, test them in a non-production environment first.
 
-- `berthy setup` over SSH on a real Ubuntu x86_64 server that already had Docker 28.3.2: 13 of 13 steps, and `doctor` 9 of 9. The server had a broken Swarm left by another tool, which had to be cleared with `docker swarm leave --force` first.
-- Managed ingress against the real Cloudflare API: the tunnel was created, the cloudflared connector was deployed, and a route and a proxied DNS record for one hostname were created at the end of the API deploy. The app was served over HTTPS through the tunnel.
-- A private image pulled from GHCR with a `read:packages` token.
-- Compose deploys of PostgreSQL and Redis.
-- Image deploys by tag, an update to a newer tag, and a rollback.
-
-On 2026-12-04 the owner ran v1.0.0-rc.1 (main at `79f12488`) on two Ubuntu VMs on a LAN with Cloudflare R2 as the S3 destination:
-
-- Only the first server ran the encrypted `pg_dump` backup (`encrypt: true`) to R2 with `berthy backup run`. It restored the backup into a scratch database with `berthy restore --exec`. The rebuilt second server used `berthy restore --exec` to restore the first server's backup from R2 into its real database, confirming that the backup key came over in the state snapshot.
-- The owner ran `berthy state-backup` by hand on the first server to write a state snapshot to the `state_backup` destination in R2. On the fresh second server, `berthy state-restore` followed by `berthy setup --key-file` completed the step 15 rebuild and recovered the same key ID, secrets, tokens and history.
-- Managed ingress was reapplied on the rebuilt server and reused the existing Cloudflare tunnel.
-- Telegram and webhooks delivered test alerts and alerts for drift, a tunnel going down, an unreachable probe, a failed deploy and a missed job run. The rebuilt agent also delivered alerts through both channels.
-
-On 2026-12-05 the owner ran the released v1.0.0 on the first of those VMs. Its DHCP address had changed while it was off, so it was set up again from scratch:
-
-- `berthy setup` from the Windows v1.0.0 CLI fetched `checksums.txt` and `checksums.txt.sig` from the GitHub release, verified the signature with the release key built into the CLI, then downloaded `berthy-linux-amd64` and checked it against the signed checksum. A second run changed only `cli_key`.
-- Compose deploys of PostgreSQL and Redis whose Compose files set json-file log limits, and an image deploy of the API that ran its migrations on an empty database. `doctor` reported no `compose_log_limit` warning, and `docker inspect` showed `max-size` and `max-file` on both containers.
-
-On 2026-12-07 the owner ran the released v2.0.0 on an arm64 server, a Raspberry Pi 4 B with Raspberry Pi OS Lite (Debian 13), for the todo example's dev environment:
-
-- `kedgr setup -e dev` from the Windows v2.0.0 CLI, as a non-root account with key login and passwordless `sudo`. Setup installed Docker 29.10.1 with the official script and installed the signed `kedgr-linux-arm64` release. `verify` passed 10 of 11 checks; the one that failed was `cluster_alerts`, because no alert channel was configured.
-- Raspberry Pi OS starts the kernel with `cgroup_disable=memory`, so Docker cannot enforce memory limits there. Before setup, the owner turned the memory cgroup on by adding `cgroup_enable=memory cgroup_memory=1` to the end of the line in `/boot/firmware/cmdline.txt` and rebooting.
-- Compose deploys of PostgreSQL and Redis, and an image deploy of the API from a multi-architecture image (`v1.0.21`). The API answered its health check.
-
-On 2026-12-09 the owner ran v2.2.0-rc.1 on that Raspberry Pi and on two amd64 Ubuntu VMs on the same LAN:
-
-- `kedgr setup -e dev` upgraded the Pi's v2.0.0 agent in place, and the API was deployed at a newer version.
-- `kedgr migrate` moved the dev environment from the arm64 Pi to one of the VMs and back, with `--cleanup` after each move. The PostgreSQL data came along both ways.
-- A move to the other VM, which held volumes with the same names from another install, was refused.
-- The run found five problems in `kedgr migrate`, all fixed before v3.0.0.
-
-On 2026-12-12 and 2026-12-13 the owner ran a cluster of two VPS servers at one provider: Ubuntu 26.04 with one vCPU each, joined by the provider's private network (MTU 9000) and by a Tailscale tailnet. Swarm used the private network addresses.
-
-- With v3.0.0-rc.1, `kedgr setup` made the first server the Swarm manager and joined the second as a worker. PostgreSQL and Redis ran on the first server, with an API replica on each server. From the second server's API container, a round trip to PostgreSQL over the overlay took 0.54 ms, against 0.41 ms for a ping over the private network.
-- Managed ingress ran one connector on each server. Requests through the tunnel reached one replica at a time: they follow the connector's open connection and move to another replica when that one stops.
-- With `replicas: 2` and the default `start-first` order, deploys could put both API replicas on one server. Builds of `placement.every_server` and `placement.per_server` from before their merge kept one, then two, replicas on each server through deploys, restarts and a change of `per_server`. All 787 requests made through the tunnel during those runs returned 200.
-- An encrypted overlay made by hand moved 200 MB between containers on the two servers at about 107 MB/s, against 190 to 260 MB/s unencrypted. It needed ESP (IP protocol 50) allowed between the servers. With Ubuntu's `docker.io` 29.1.3 on one server and Docker CE 29.10.2 on the other, the encrypted overlay passed no traffic and Docker logged nothing; the same build on both servers fixed it. That is why `preflight` refuses a server whose Docker build differs from the agent server's.
-- With v3.0.0-rc.2, set up from scratch on both servers, the agent API and `kedgr node` listened only on the servers' Tailscale addresses (`kedgr_address`), while Swarm stayed on the private network. Setup created the shared network encrypted, and its `network` check passed when the second server joined. `doctor` reported the same Docker build on both servers. The API ran one replica on each server, and its migrations ran. A capture on the first server's private interface, while the second server's replica answered requests, held 215 ESP packets and no plain VXLAN packet. Managed ingress created a new tunnel with a connector on each server, and the app answered over HTTPS.
-- The second server's first rc.2 setup run stopped at the `node` step, because its firewall dropped port 7711 on the tailnet interface, and setup said that `kedgr-node` did not come up. v3.0.0 names the address and port to allow instead; that message has not been seen on a real server.
-
-On 2026-12-13 and 2026-12-14 `kedgr setup` upgraded two running installs in place to v3.0.0-rc.2: a single server whose agent serves two projects, and the Pi, from v2.2.0-rc.1. On the Pi the API was then deployed at a newer version; its migrations kept the existing rows, and a `kedgr dump` job ran.
-
-On 2026-12-14 the owner ran v3.0.0-rc.3, then the released v3.0.0:
-
-- `kedgr migrate` with `--host` moved the Pi's dev environment to an amd64 VM and back, with `--cleanup` after each move. After each move `doctor` reported no drift, the next plan kept the PostgreSQL container, and every row was still there.
-- `kedgr setup -e dev` from the released v3.0.0 CLI upgraded the Pi's agent in place. It downloaded the release and verified its checksum, kept the key and tokens, and `doctor` reported no drift.
-
-The items below were **not** run against real services. Expect to find your own edge cases the first time:
-
-- **Cloudflare:** token scopes, error codes, rate limits, `--replace-existing` and DNS conflict handling, and a connector update. The tests used a fake Cloudflare API for these. The readiness command of the pinned connector image was not confirmed against a running, ready connector. Try managed ingress on a non-production tunnel first.
-- **Clusters:** more than two servers, more than one manager, a manager that goes down, a server leaving with `kedgr setup --leave`, `kedgr server drain`, backups and restores of a cluster environment, and a Docker upgrade on the servers of a running cluster. The encrypted network on an underlay with the usual 1500-byte MTU ran only on the fake servers of the e2e tests.
-- **OpenTelemetry backends:** a real collector over `https`, and a backend's own authorization.
-- **S3:** providers other than Cloudflare R2, a `kill -9` during a snapshot, and large state databases.
-- **Scheduled runs on a rebuilt server:** scheduled backups and state snapshots. The run used manual commands.
-- **Setup:** sudo `log_input` on real hardware.
-- **Other hosts:** SSH through jump hosts, a server reboot that keeps its address, and an address change under a v1.0.0 agent: its ERROR line and the recovery in "The server's address changed". The address change above happened under an earlier agent.
-- **A real MCP client** (Claude Code, Claude Desktop) over standard input and output, and the TUI on real terminals other than a terminal emulator (Windows Terminal, macOS Terminal, iTerm2), light backgrounds and `NO_COLOR` by eye.
-- **The default 15-minute approval expiry** (the tests shortened it), and an agent restart while an approval is pending.
-- **Agent memory** against the 30 MB target with telemetry on.
-
-Each phase's verification record lists what it did not cover. Read them before you rely on a feature in production.
+- **Cloudflare** — Token scopes, API error codes, rate limits, `--replace-existing`, DNS conflicts, connector updates, the pinned image's readiness command on a running, ready connector, cross-account authorization, and the parts of the managed-credential lifecycle not yet run: `connect` with a changed policy, `--resume` after an interrupted `connect`, `rotate` or `disconnect`, and orphan cleanup.
+- **Compose hostnames** — `deploy --all`, `destroy` and `deploy --adopt` with Compose hostnames, approval of a held Compose deploy, and a published service on a second server.
+- **Contexts** — Links on macOS and Linux, and the UI picker's linked directories and its `c` key.
+- **Clusters** — More than two servers, multiple managers, manager failure, `kedgr setup --leave`, `kedgr server drain`, cluster backups and restores, Docker upgrades on a running cluster and encrypted overlays on a network with a 1500-byte MTU.
+- **Setup** — `sudo` with `log_input` enabled and the v3.0.0 diagnostic that names the address and port to allow when a firewall blocks access to `kedgr-node` on port 7711.
+- **SSH and server addresses** — SSH through jump hosts, a reboot that preserves the server's address and the v1.0.0 agent's error message and recovery procedure after an address change (see "The server's address changed").
+- **S3** — Providers other than Cloudflare R2, interruption by `kill -9` during a snapshot and large state databases.
+- **Scheduled backups** — Automatic backups and state snapshots on a rebuilt server.
+- **Public ports** — Finding alerts through Telegram (only a webhook was used), and setup's notice for an existing Swarm manager that listens on every address.
+- **Trivy** — Scans on production servers and Trivy alerts delivered through Telegram.
+- **OpenTelemetry** — Sending data to a collector over HTTPS, backend authorization and whether the agent meets its 30 MB memory target with telemetry enabled.
+- **Approvals** — Expiry after the default 15 minutes and an agent restart while an approval is pending.
+- **MCP** — Connections over standard input and output with clients such as Claude Code and Claude Desktop.
+- **TUI** — Display in macOS Terminal and iTerm2, plus visual checks with light backgrounds and `NO_COLOR`.

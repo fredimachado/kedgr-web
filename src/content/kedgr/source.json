@@ -1,7 +1,7 @@
 {
   "repo": "fredimachado/kedgr",
-  "branch": "main",
-  "sha": "d54c9a07d2cc1d0bc77beee96fb39039ce1841ca",
+  "sha": "c859c781b821926cc5b0f4f35f94c4c558cb3780",
+  "release": "v3.3.1",
   "files": [
     "docs/user-guide.md",
     "docs/spec-v1.md"

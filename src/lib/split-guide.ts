@@ -289,7 +289,7 @@ function specDrafts(lines: Line[], file: string, headings: Heading[]): Draft[] {
 
 type Target = { slug: string; local?: string };
 
-export function buildDocs(sources: { guide: string; spec: string }): DocsBuild {
+export function buildDocs(sources: { guide: string; spec: string; ref: string }): DocsBuild {
   const files = [
     { file: GUIDE_FILE, lines: scan(sources.guide) },
     { file: SPEC_FILE, lines: scan(sources.spec) },
@@ -404,7 +404,7 @@ export function buildDocs(sources: { guide: string; spec: string }): DocsBuild {
       }
       stats.repoFiles++;
       const folder = path.endsWith('/') || !/\.[A-Za-z0-9]+$/.test(target.split('/').pop() ?? '');
-      return `${REPO_URL}/${folder ? 'tree' : 'blob'}/main/${target.replace(/\/$/, '')}${frag ? `#${frag}` : ''}`;
+      return `${REPO_URL}/${folder ? 'tree' : 'blob'}/${sources.ref}/${target.replace(/\/$/, '')}${frag ? `#${frag}` : ''}`;
     };
 
   const pages: DocPage[] = drafts.map((d, order) => {
