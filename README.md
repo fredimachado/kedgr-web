@@ -45,13 +45,13 @@ Node 24 (`.nvmrc`).
 
 ## Where the docs come from
 
-`scripts/sync-docs.mjs` resolves Kedgr's `main` branch with Git, downloads `docs/user-guide.md` and
-`docs/spec-v1.md` at that commit into `src/content/kedgr/`, and writes the commit and the latest
-stable release to `source.json`. The home page and the version menu show that release.
-`npm run build` uses the local snapshot and works offline. Run `npm run sync-docs` to refresh it.
-If the download fails, the script warns and keeps the snapshot. The Site workflow runs
-`npm run sync-docs -- --strict` once before checks and requires it to succeed. The checks and build
-then use the same docs revision.
+`scripts/sync-docs.mjs` resolves GitHub's latest stable Kedgr release, finds the commit of that tag,
+downloads `docs/user-guide.md` and `docs/spec-v1.md` at that commit into `src/content/kedgr/`, and
+writes the release and commit to `source.json`. The home page and the version menu show that release.
+A docs fix on Kedgr's `main` shows up with the next release. `npm run build` uses the local snapshot
+and works offline. Run `npm run sync-docs` to refresh it. If the download fails, the script warns and
+keeps the snapshot. The Site workflow runs `npm run sync-docs -- --strict` once before checks and
+requires it to succeed. The checks and build then use the same docs revision.
 
 `src/lib/split-guide.ts` is the single place that turns the two files into pages. It is pure and
 unit-tested (`tests/split-guide.test.ts`):
@@ -69,8 +69,8 @@ unit-tested (`tests/split-guide.test.ts`):
   them, because changing one breaks published URLs.
 - Every `](#anchor)` link is rewritten to the page that holds the heading, plus `#id` for a
   sub-heading. A link into the other file (`spec-v1.md#...`) works the same way. Links to files in the
-  repository become `https://github.com/fredimachado/kedgr/blob/main/<path>` (or `/tree/main/` for
-  folders). **A link that resolves nowhere fails the build and names the page and the link.** So does a
+  repository become `https://github.com/fredimachado/kedgr/blob/<release>/<path>` (or `/tree/<release>/`
+  for folders). **A link that resolves nowhere fails the build and names the page and the link.** So does a
   new `##` section in the guide that the splitter does not know: add it to `guideDrafts()`.
 - `src/lib/docs-loader.ts` is the content-collection loader that turns the pages into the `docs`
   collection; `src/lib/docs-source.ts` reads the snapshot.
@@ -104,14 +104,14 @@ a custom domain replaces it. `.gitattributes` keeps `install.sh` on LF line endi
 
 ## Deploying: Cloudflare Pages
 
-`.github/workflows/site.yml` checks and builds on every push and pull request, and on a daily schedule
-that picks up documentation changes in the kedgr repository. On main, the schedule and a manual run it
-also deploys `dist/` to the Cloudflare Pages project `kedgr`, when both secrets exist. Without them
-the deploy job ends with a notice.
+`.github/workflows/site.yml` checks and builds on every push and pull request. On main, a push or a
+manual run also deploys `dist/` to the Cloudflare Pages project `kedgr`, when both secrets exist.
+Without them the deploy job ends with a notice.
 
 `.github/workflows/release-check.yml` runs every 15 minutes. It compares GitHub's latest Kedgr release
-with `/release.txt` on kedgr.com and starts the Site workflow when they differ. It needs no secret:
-the default `GITHUB_TOKEN` can start workflows in this repository.
+with `/release.txt` on kedgr.com and starts the Site workflow when they differ, so a new release
+publishes the site. It needs no secret: the default `GITHUB_TOKEN` can start workflows in this
+repository.
 
 `moved/` is the static notice served at `https://berthy.pages.dev`. The workflow deploys it to the
 Pages project `berthy` after deploying the Kedgr site. Remove the moved notice deploy step before

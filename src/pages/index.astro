@@ -14,7 +14,7 @@ import ManifestPreview from '../components/ManifestPreview.astro';
 import Icon from '../components/Icon.astro';
 import { SITE } from '../lib/site.ts';
 
-const installation = `${SITE.repo}/blob/main/docs/installation.md#manual-installation`;
+const installation = `${SITE.repo}/blob/${SITE.release}/docs/installation.md#manual-installation`;
 // The install scripts are this site's own files: public/install.sh and public/install.ps1.
 const installSh = new URL('/install.sh', Astro.site).href;
 const installPs1 = new URL('/install.ps1', Astro.site).href;

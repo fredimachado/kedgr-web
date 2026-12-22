@@ -22,10 +22,10 @@ export const primaryNav: NavLink[] = [
 
 export type Version = { label: string; href: string; note?: string; external?: boolean };
 
-// The docs follow the main branch of the kedgr repository. Released versions live on GitHub.
+// The docs follow the latest stable release. Older releases live on GitHub.
 export const versions: Version[] = [
-  { label: 'main', href: '/docs/', note: 'these docs' },
-  { label: 'Releases', href: SITE.releases, note: SITE.release, external: true },
+  { label: SITE.release, href: '/docs/', note: 'these docs' },
+  { label: 'Releases', href: SITE.releases, external: true },
 ];
 
 export const footerLinks: { title: string; links: NavLink[] }[] = [

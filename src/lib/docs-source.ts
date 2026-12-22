@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { buildDocs, type DocsBuild } from './split-guide.ts';
 
-export type DocsSource = { repo: string; branch: string; sha: string; release: string; files: string[] };
+export type DocsSource = { repo: string; sha: string; release: string; files: string[] };
 
 const dir = new URL('../content/kedgr/', import.meta.url);
 
@@ -18,7 +18,7 @@ export async function loadDocs(): Promise<DocsBuild & { source: DocsSource }> {
     readFile(new URL('spec-v1.md', dir), 'utf8'),
     readSource(),
   ]);
-  return { ...buildDocs({ guide, spec }), source };
+  return { ...buildDocs({ guide, spec, ref: source.release }), source };
 }
 
 export const sourceDir = dir;
