@@ -1,7 +1,8 @@
 name: Site
 
 # Builds the site on every push and pull request, and deploys it to Cloudflare Pages from main.
-# release-check.yml starts it when Kedgr has a new release.
+# Kedgr's release workflow starts it after each stable release, so the site shows that release and
+# its docs.
 on:
   push:
     branches:
